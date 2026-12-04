@@ -5,8 +5,13 @@ import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 import { sitesPasswordIdentity } from "../lib/sites-password-identity";
 import { resolvePasswordSession } from "../lib/supabase-auth";
 
+import { serveHomeImage } from "./home-images";
+
 export default {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+    const image = serveHomeImage(request);
+    if (image) return image;
+
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
     // the auxiliary service binding are absent from production builds.

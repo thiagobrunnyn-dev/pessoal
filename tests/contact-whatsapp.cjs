@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),React=require('react'),{renderToStaticMarkup}=require('react-dom/server');
+const source=fs.readFileSync('app/contact-whatsapp.tsx','utf8'),mod={exports:{}};
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.React}}).outputText;
+new Function('require','exports','React',js)(id=>id==='lucide-react'?require(id):({default:new Proxy({},{get:(_,k)=>k})}),mod.exports,React);
+const {COMMERCIAL_WHATSAPP,commercialWhatsAppHref,CommercialWhatsApp}=mod.exports;
+assert.equal(COMMERCIAL_WHATSAPP,'5511999990000');
+for(const bad of ['', '99130', 'https://example.com', '+55 11 99999-0000','5511999990000?text=segredo','5511999990000#x']) assert.equal(commercialWhatsAppHref(bad),null);
+const good='5511999990000';assert.equal(commercialWhatsAppHref(good),`https://wa.me/${good}`);
+const pending=renderToStaticMarkup(React.createElement(CommercialWhatsApp,{number:''}));assert.match(pending,/disabled/);assert.doesNotMatch(pending,/<a\b/);
+const configured=renderToStaticMarkup(React.createElement(CommercialWhatsApp,{number:good}));assert.match(configured,/target="_blank"/);assert.match(configured,/noopener noreferrer/);assert.doesNotMatch(configured,/\?text|onClick|fetch|window\.open/);
+assert.match(configured,/Converse com nossa equipe/);assert.match(configured,/Você envia a mensagem quando quiser/);
+assert.doesNotMatch(source,/encodeURIComponent|URLSearchParams|localStorage|fetch\(/);
+console.log('PASS: destination pending, validation, voluntary link, no prefilled data in URL');

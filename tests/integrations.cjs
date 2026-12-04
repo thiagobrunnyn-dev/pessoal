@@ -1,13 +1,15 @@
 // Real handlers + migrations + in-memory SQLite. No network or production mutations.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
-const {DatabaseSync}=require('node:sqlite'),{randomUUID}=require('node:crypto');
-const root=path.resolve(__dirname,'..'),OWNER='CONFIGURE_VERIFIED_SITE_OWNER_ID';
+const {DatabaseSync}=require('node:sqlite'),{randomUUID,createHash}=require('node:crypto');
+const {PDFDocument,PDFName}=require('pdf-lib');
+const root=path.resolve(__dirname,'..'),OWNER=require('./owner-fixture-harness.cjs').ownerId;
 const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
 for(const file of fs.readdirSync(root+'/drizzle').filter(x=>/^\d{4}.*\.sql$/.test(x)).sort())sqlite.exec(fs.readFileSync(root+'/drizzle/'+file,'utf8'));
-const owner={userId:OWNER,email:'qa@example.test',displayName:'Owner QA',fullName:'Owner QA'};let actor=owner,beforeBatch=null;
+const owner={userId:OWNER,email:'qa@example.test',displayName:'Owner QA',fullName:'Owner QA'};let actor=owner,beforeBatch=null,onPdfPut=null;
+const pdfObjects=new Map(),pdfBucket={put:async(k,b)=>{pdfObjects.set(k,new Uint8Array(b));if(onPdfPut){const hook=onPdfPut;onPdfPut=null;hook();}},get:async k=>{const b=pdfObjects.get(k);return b?{size:b.length,arrayBuffer:async()=>b.slice().buffer}:null;},delete:async k=>pdfObjects.delete(k)};
 class Statement{constructor(sql,args=[]){this.sql=sql;this.args=args;}bind(...args){return new Statement(this.sql,args);}async first(){return sqlite.prepare(this.sql).get(...this.args)||null;}async all(){return {results:sqlite.prepare(this.sql).all(...this.args)};}async run(){return {meta:sqlite.prepare(this.sql).run(...this.args)};}}
 const d1={prepare:sql=>new Statement(sql),batch:async(statements)=>{if(beforeBatch){const hook=beforeBatch;beforeBatch=null;await hook();}sqlite.exec('BEGIN IMMEDIATE');try{const results=statements.map(s=>({meta:sqlite.prepare(s.sql).run(...s.args)}));sqlite.exec('COMMIT');return results;}catch(e){sqlite.exec('ROLLBACK');throw e;}}};
-const cache={};function load(file){file=path.resolve(root,file);if(file.endsWith('.json'))return JSON.parse(fs.readFileSync(file,'utf8'));if(cache[file])return cache[file].exports;const module={exports:{}};cache[file]=module;const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;const req=id=>{if(id==='cloudflare:workers')return {env:{DB:d1,BUCKET:{}}};if(id==='next/navigation')return {redirect:p=>{throw Error('Redirect '+p)},notFound:()=>{throw Error('Not found')}};if(id.endsWith('app/chatgpt-auth'))return {getChatGPTUser:async()=>actor,requireChatGPTUser:async()=>actor};if(id.startsWith('.')){const p=path.resolve(path.dirname(file),id);return load(p+(path.extname(p)?'':'.ts'));}return require(id);};new Function('require','module','exports',js)(req,module,module.exports);return module.exports;}
+const cache={};function load(file){file=path.resolve(root,file);if(file.endsWith('.json'))return JSON.parse(fs.readFileSync(file,'utf8'));if(cache[file])return cache[file].exports;const module={exports:{}};cache[file]=module;const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;const req=id=>{if(id==='cloudflare:workers')return {env:{DB:d1,BUCKET:pdfBucket}};if(id==='next/navigation')return {redirect:p=>{throw Error('Redirect '+p)},notFound:()=>{throw Error('Not found')}};if(id.endsWith('app/chatgpt-auth'))return {getChatGPTUser:async()=>actor,requireChatGPTUser:async()=>actor};if(id.startsWith('.')){const p=path.resolve(path.dirname(file),id);return load(p+(path.extname(p)?'':'.ts'));}return require(id);};new Function('require','module','exports',js)(req,module,module.exports);return module.exports;}
 const settings=load('app/api/settings/integrations/route.ts'),gateway=load('lib/integration-gateway.ts'),docs=load('lib/integration-docs.ts'),ctx=load('lib/integration-context.ts'),access=load('lib/app-access.ts'),handlers=load('lib/integration-handlers.ts');
 const get=(sql,...args)=>sqlite.prepare(sql).get(...args),run=(sql,...args)=>sqlite.prepare(sql).run(...args);
 const adminRequest=(method,body,origin='https://qa.example')=>new Request('https://qa.example/api/settings/integrations',{method,headers:{origin,'content-type':'application/json'},body:JSON.stringify(body)});
@@ -36,6 +38,150 @@ await test('read token can revoke only itself',async()=>{const temporary=await k
 await test('expired token is rejected',async()=>{const temporary=await key();run('UPDATE integration_keys SET expires_at=? WHERE id=?','2000-01-01T00:00:00.000Z',temporary.id);assert.equal((await call(temporary.token)).status,401);});
 await test('rate limit returns 429 with Retry-After',async()=>{const temporary=await key();run('UPDATE integration_keys SET rate_window=?,rate_count=120 WHERE id=?',Math.floor(Date.now()/60000),temporary.id);const r=await call(temporary.token);assert.equal(r.status,429);assert.equal(r.headers.get('retry-after'),'60');});
 await test('AsyncLocalStorage isolates concurrent requests and browser access',async()=>{actor=null;const a={id:read.id,ownerId:OWNER,name:'Read',permission:'read'},b={id:write.id,ownerId:OWNER,name:'Write',permission:'write'};await Promise.all([a,b].map(g=>ctx.withIntegration(g,async()=>{await new Promise(resolve=>setImmediate(resolve));assert.equal((await access.getOperator()).integrationId,g.id);})));assert.equal(await access.getOperator(),null);actor=owner;assert.equal((await access.getOperator()).role,'owner');assert.equal((await access.getOperator()).integrationId,undefined);});
+// Exercise inspection attachment through the normal authenticated gateway only.
+let pdfProperty,pdfSaved,pdfBytes,pdfFile,pdfForm,pdfSeed;
+await test('inspection gateway read/write contract preserves original PDF and deduplicates',async()=>{
+ actor=null;
+ pdfSeed=(ownerId=OWNER,state='PA')=>{
+  const id=randomUUID();
+  run('INSERT INTO properties(id,owner_id,name,address,state_code,created_at) VALUES(?,?,?,?,?,?)',id,ownerId,'SYNTHETIC PDF PROPERTY','Synthetic address',state,'2026-01-01');
+  return id;
+ };
+ pdfProperty=pdfSeed();
+ const doc=await PDFDocument.create();
+ for(let n=0;n<4;n++)doc.addPage();
+ doc.catalog.set(PDFName.of('OpenAction'),doc.context.obj([doc.getPages()[0].ref,PDFName.of('Fit')]));
+ pdfBytes=await doc.save();
+ pdfFile=new File([pdfBytes],'synthetic-inspection.pdf',{type:'application/pdf'});
+ pdfForm=(property=pdfProperty,request=randomUUID(),extra={})=>{
+  const f=new FormData();
+  for(const [k,v]of Object.entries({file:pdfFile,property_id:property,property_revision:'0',scope_version:'0',request_id:request,mode:'attachment_only',confirmed:'yes',...extra}))f.set(k,v);
+  return f;
+ };
+ const endpoint='inspection-pdf-imports';
+ let r=await call(read.token,endpoint+'?property_id='+pdfProperty);
+ assert.equal(r.status,200,await r.clone().text());
+ const initial=await r.json();
+ assert.equal(initial.property.revision,0);
+ assert.equal(initial.property.scope_version,0);
+ assert.deepEqual(initial.imports,[]);
+ assert.equal((await call(read.token,endpoint,'POST',pdfForm())).status,403);
+ const request=randomUUID();
+ r=await call(write.token,endpoint,'POST',pdfForm(pdfProperty,request));
+ assert.equal(r.status,200,await r.clone().text());
+ pdfSaved=await r.json();
+ assert.equal(pdfSaved.alreadySaved,false);
+ const record=get('SELECT * FROM inspection_pdf_imports WHERE id=?',pdfSaved.id);
+ assert.equal(record.actor_user_id,'integration:'+write.id);
+ assert.equal(record.sha256,createHash('sha256').update(pdfBytes).digest('hex'));
+ assert.deepEqual(pdfObjects.get(record.object_key),pdfBytes);
+ for(const req of [request,randomUUID()]){
+  r=await call(write.token,endpoint,'POST',pdfForm(pdfProperty,req));
+  assert.equal(r.status,200,await r.clone().text());
+  assert.deepEqual(await r.json(),{id:pdfSaved.id,alreadySaved:true});
+ }
+ assert.equal(get('SELECT count(*) n FROM inspection_pdf_imports').n,1);
+ assert.equal(pdfObjects.size,1);
+ r=await call(read.token,endpoint+'?property_id='+pdfProperty);
+ const listed=await r.json();
+ assert.equal(listed.imports.length,1);
+ assert.equal(listed.imports[0].technical.mode,'attachment_only');
+ assert.deepEqual(listed.imports[0].technical.items,[]);
+ assert.equal(listed.imports[0].technical.pagesWithText,0);
+ r=await call(read.token,endpoint+'?file='+pdfSaved.id);
+ assert.equal(r.status,200);
+ assert.match(r.headers.get('cache-control'),/no-store/);
+ assert.equal(r.headers.get('content-type'),'application/pdf');
+ const original=new Uint8Array(await r.arrayBuffer());
+ assert.deepEqual(original,pdfBytes);
+ assert.equal(createHash('sha256').update(original).digest('hex'),record.sha256);
+ assert.equal(get('SELECT count(*) n FROM property_inspections').n,0);
+ assert.equal(get('SELECT count(*) n FROM property_furniture').n,0);
+});
+await test('inspection gateway rejects other modes, unconfirmed and invalid payloads without storing',async()=>{
+ actor=null;
+ const endpoint='inspection-pdf-imports',count=get('SELECT count(*) n FROM inspection_pdf_imports').n;
+ for(const extra of [
+  {mode:'extract'},{mode:'sign'},{mode:'create'},{confirmed:'no'},
+  {property_revision:''},{scope_version:''},{request_id:'bad'},
+  {preview:'{}'},{file:new File(['invalid'],'bad.pdf',{type:'application/pdf'})},
+  {file:new File([pdfBytes],'bad.txt',{type:'application/pdf'})},
+  {file:new File([new Uint8Array(12*1024*1024+1)],'large.pdf',{type:'application/pdf'})},
+ ]){
+  const r=await call(write.token,endpoint,'POST',pdfForm(pdfProperty,randomUUID(),extra));
+  assert.ok([400,413,415].includes(r.status),await r.text());
+ }
+ const repeated=pdfForm();repeated.append('mode','attachment_only');
+ assert.equal((await call(write.token,endpoint,'POST',repeated)).status,400);
+ assert.equal((await call(write.token,endpoint,'POST',{})).status,415);
+ for(const extra of [{origin:'https://qa.example'},{cookie:'session=fixture'}]){
+  assert.equal((await call(write.token,endpoint,'POST',pdfForm(),extra)).status,403);
+  assert.equal((await call(read.token,endpoint+'?property_id='+pdfProperty,'GET',undefined,extra)).status,403);
+ }
+ assert.equal(get('SELECT count(*) n FROM inspection_pdf_imports').n,count);
+ assert.equal(pdfObjects.size,count);
+});
+await test('inspection gateway owner, archive, revision, scope and region remain guarded',async()=>{
+ actor=null;
+ const endpoint='inspection-pdf-imports',foreign=pdfSeed('synthetic-other-owner'),other=pdfSeed();
+ for(const method of ['GET','POST']){
+  const r=await call(method==='GET'?read.token:write.token,endpoint+(method==='GET'?'?property_id='+foreign:''),method,method==='POST'?pdfForm(foreign):undefined);
+  assert.equal(r.status,404);
+ }
+ assert.equal((await call(write.token,endpoint,'POST',pdfForm(other))).status,409);
+ run('UPDATE properties SET archived_at=? WHERE id=?','2026-01-01',other);
+ assert.equal((await call(write.token,endpoint,'POST',pdfForm(other))).status,409);
+ run('UPDATE properties SET archived_at=NULL,revision=1 WHERE id=?',other);
+ assert.equal((await call(write.token,endpoint,'POST',pdfForm(other))).status,409);
+ run('INSERT INTO occupancy_property_scopes(property_id,version) VALUES(?,1)',other);
+ assert.equal((await call(write.token,endpoint,'POST',pdfForm(other,randomUUID(),{property_revision:'1'}))).status,409);
+ // PA -> MG invalidates the original document and stale writes even for global service reads.
+ run("UPDATE properties SET state_code='MG',revision=revision+1 WHERE id=?",pdfProperty);
+ let r=await call(read.token,endpoint+'?property_id='+pdfProperty);
+ assert.equal(r.status,200);
+ assert.deepEqual((await r.json()).imports,[]);
+ assert.equal((await call(read.token,endpoint+'?file='+pdfSaved.id)).status,404);
+ assert.equal((await call(write.token,endpoint,'POST',pdfForm())).status,409);
+});
+await test('inspection gateway rejects expired/revoked/foreign service keys and mid-upload revocation',async()=>{
+ const endpoint='inspection-pdf-imports';
+ for(const change of [
+  token=>run("UPDATE integration_keys SET revoked_at='2026-01-01' WHERE id=?",token.id),
+  token=>run("UPDATE integration_keys SET expires_at='2000-01-01' WHERE id=?",token.id),
+  token=>run("UPDATE integration_keys SET owner_id='synthetic-foreign-owner' WHERE id=?",token.id),
+ ]){
+  const token=await key('write');change(token);actor=null;
+  assert.equal((await call(token.token,endpoint+'?property_id='+pdfProperty)).status,401);
+  assert.equal((await call(token.token,endpoint,'POST',pdfForm())).status,401);
+ }
+ const token=await key('write'),property=pdfSeed();actor=null;
+ const doc=await PDFDocument.create();doc.addPage([210,310]);
+ const f=pdfForm(property,randomUUID(),{file:new File([await doc.save()],'race.pdf',{type:'application/pdf'})});
+ const before=pdfObjects.size;
+ onPdfPut=()=>run("UPDATE integration_keys SET revoked_at='2026-01-01' WHERE id=?",token.id);
+ assert.notEqual((await call(token.token,endpoint,'POST',f)).status,200);
+ assert.equal(get('SELECT count(*) n FROM inspection_pdf_imports WHERE property_id=?',property).n,0);
+ assert.equal(pdfObjects.size,before);
+});
+await test('inspection gateway atomically rejects property changes while original bytes are uploading',async()=>{
+ actor=null;
+ const worksite=randomUUID();
+ run('INSERT INTO cost_centers(id,owner_id,client_id,name,request_id,created_by,created_at) VALUES(?,?,?,?,?,?,?)',worksite,OWNER,company,'Synthetic worksite',randomUUID(),OWNER,'2026-01-01');
+
+ for(const mutation of [
+  id=>run('UPDATE properties SET revision=revision+1 WHERE id=?',id),
+  id=>run("UPDATE properties SET state_code='MG' WHERE id=?",id),
+  id=>run('UPDATE properties SET worksite_id=? WHERE id=?',worksite,id),
+  id=>run('INSERT INTO occupancy_property_scopes(property_id,version) VALUES(?,1)',id),
+ ]){
+  const property=pdfSeed(),doc=await PDFDocument.create();doc.addPage([220,320]);
+  const f=pdfForm(property,randomUUID(),{file:new File([await doc.save()],'property-race.pdf',{type:'application/pdf'})});
+  const before=pdfObjects.size;onPdfPut=()=>mutation(property);
+  assert.equal((await call(write.token,'inspection-pdf-imports','POST',f)).status,409);
+  assert.equal(get('SELECT count(*) n FROM inspection_pdf_imports WHERE property_id=?',property).n,0);
+  assert.equal(pdfObjects.size,before);
+ }
+});
 await test('OpenAPI, routing and inactive n8n workflow are consistent and secret-free',async()=>{const spec=docs.integrationOpenApi('https://qa.example');for(const e of docs.integrationCatalog){assert.ok(handlers.integrationHandlers[e.path]);for(const method of e.methods){assert.ok(spec.paths['/'+e.path][method.toLowerCase()]);assert.equal(typeof handlers.integrationHandlers[e.path][method==='DELETE'?'POST':method],'function');}assert.ok(gateway.matchIntegrationPath(e.path.replace('{id}',randomUUID())));}assert.ok(!JSON.stringify(spec).includes(write.token));const r=await call(read.token,'openapi');assert.equal(r.status,200);assert.equal((await r.json()).openapi,'3.0.3');const flow=docs.n8nStarter('https://qa.example');assert.equal(flow.active,false);assert.equal(flow.nodes[1].parameters.method,'GET');assert.equal(flow.nodes[1].credentials,undefined);});
 console.log(JSON.stringify({passed:report.filter(x=>x[1]).length,total:report.length}));sqlite.close();if(report.some(x=>!x[1]))process.exitCode=1;
 })();

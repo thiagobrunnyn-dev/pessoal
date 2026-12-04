@@ -145,6 +145,11 @@ export const occupancyRooms=sqliteTable('occupancy_rooms',{
  id:text('id').primaryKey(),ownerId:text('owner_id').notNull(),propertyId:text('property_id').notNull().references(()=>properties.id),stateCode:text('state_code'),worksiteId:text('worksite_id'),scopeVersion:integer('scope_version').notNull(),
  name:text('name').notNull(),nameKey:text('name_key').notNull(),capacity:integer('capacity'),capacityConfirmed:integer('capacity_confirmed').notNull().default(0),revision:integer('revision').notNull().default(1),lastEventId:text('last_event_id').notNull(),requestId:text('request_id').notNull(),requestFingerprint:text('request_fingerprint').notNull(),actorUserId:text('actor_user_id').notNull(),actorName:text('actor_name').notNull(),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),
 },t=>[uniqueIndex('idx_occupancy_room_name').on(t.ownerId,t.propertyId,t.scopeVersion,t.nameKey),index('idx_occupancy_rooms_property').on(t.ownerId,t.propertyId,t.scopeVersion),check('occupancy_room_capacity',sql`(${t.capacity} IS NULL AND ${t.capacityConfirmed}=0) OR (typeof(${t.capacity})='integer' AND ${t.capacity} BETWEEN 0 AND 200 AND ${t.capacityConfirmed}=1)`)]);
+export const occupancyRoomPhotos=sqliteTable('occupancy_room_photos',{
+ roomId:text('room_id').primaryKey().references(()=>occupancyRooms.id),propertyId:text('property_id').notNull().references(()=>properties.id),ownerId:text('owner_id').notNull(),
+ stateCode:text('state_code'),worksiteId:text('worksite_id'),scopeVersion:integer('scope_version').notNull(),assetId:text('asset_id').notNull().unique(),objectKey:text('object_key').notNull(),
+ contentType:text('content_type').notNull(),updatedAt:text('updated_at').notNull(),actorUserId:text('actor_user_id').notNull(),
+},t=>[check('occupancy_room_photo_mime',sql`${t.contentType} IN ('image/jpeg','image/png','image/webp')`)]);
 export const occupancyStays=sqliteTable('occupancy_stays',{
  id:text('id').primaryKey(),ownerId:text('owner_id').notNull(),propertyId:text('property_id').notNull().references(()=>properties.id),roomId:text('room_id').notNull().references(()=>occupancyRooms.id),stateCode:text('state_code'),worksiteId:text('worksite_id'),scopeVersion:integer('scope_version').notNull(),roomName:text('room_name').notNull(),slotNumber:integer('slot_number').notNull(),personProfileId:text('person_profile_id').notNull().references(()=>personProfiles.id),personName:text('person_name').notNull(),personTitle:text('person_title').notNull().default(''),shift:text('shift').notNull().default(''),entryOn:text('entry_on'),exitOn:text('exit_on'),plannedExitOn:text('planned_exit_on'),clientId:text('client_id'),clientName:text('client_name'),costCenterId:text('cost_center_id'),costCenterName:text('cost_center_name'),assignmentCapturedAt:text('assignment_captured_at'),revision:integer('revision').notNull().default(1),lastEventId:text('last_event_id').notNull(),requestId:text('request_id').notNull(),requestFingerprint:text('request_fingerprint').notNull(),actorUserId:text('actor_user_id').notNull(),actorName:text('actor_name').notNull(),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),
 },t=>[uniqueIndex('idx_occupancy_active_slot').on(t.ownerId,t.roomId,t.slotNumber).where(sql`${t.exitOn} IS NULL`),uniqueIndex('idx_occupancy_active_person').on(t.ownerId,t.personProfileId).where(sql`${t.exitOn} IS NULL`),index('idx_occupancy_stays_property').on(t.ownerId,t.propertyId,t.entryOn),index('idx_occupancy_stays_person_interval').on(t.ownerId,t.personProfileId,t.entryOn,t.exitOn),index('idx_occupancy_stays_slot_interval').on(t.ownerId,t.roomId,t.slotNumber,t.entryOn,t.exitOn)]);
@@ -367,4 +372,39 @@ export const requestAgentIntakes = sqliteTable('request_agent_intakes', {
   createdAt: text('created_at').notNull(),
 }, table => [
   primaryKey({columns: [table.ownerId, table.session, table.eventHash]}),
+]);
+
+// Manual KSI pointers only. No external photographs or credentials are stored.
+export const ksiVisits=sqliteTable('ksi_visits',{id:text('id').primaryKey(),propertyId:text('property_id').notNull().references(()=>properties.id),ownerId:text('owner_id').notNull(),stateCode:text('state_code'),worksiteId:text('worksite_id'),scopeVersion:integer('scope_version').notNull(),revision:integer('revision').notNull(),values:text('values_json').notNull(),lastEventId:text('last_event_id').notNull(),updatedAt:text('updated_at').notNull()},t=>[index('idx_ksi_visits_owner').on(t.ownerId),uniqueIndex('idx_ksi_visits_scope').on(t.ownerId,t.propertyId,t.scopeVersion)]);
+export const ksiVisitEvents=sqliteTable('ksi_visit_events',{id:text('id').primaryKey(),propertyId:text('property_id').notNull().references(()=>properties.id),ownerId:text('owner_id').notNull(),stateCode:text('state_code'),worksiteId:text('worksite_id'),scopeVersion:integer('scope_version').notNull(),revision:integer('revision').notNull(),values:text('values_json').notNull(),actorUserId:text('actor_user_id').notNull(),createdAt:text('created_at').notNull()},t=>[index('idx_ksi_visit_events_property').on(t.propertyId,t.revision)]);
+
+// Protected source PDFs and user-confirmed technical suggestions; never canonical inventory.
+export const inspectionPdfImports=sqliteTable('inspection_pdf_imports',{id:text('id').primaryKey(),ownerId:text('owner_id').notNull(),propertyId:text('property_id').notNull().references(()=>properties.id),stateCode:text('state_code'),worksiteId:text('worksite_id'),scopeVersion:integer('scope_version').notNull(),propertyRevision:integer('property_revision').notNull(),objectKey:text('object_key').notNull(),sha256:text('sha256').notNull(),size:integer('size').notNull(),pages:integer('pages').notNull(),technicalJson:text('technical_json').notNull(),associationNote:text('association_note').notNull(),actorUserId:text('actor_user_id').notNull(),requestId:text('request_id').notNull(),fingerprint:text('fingerprint').notNull(),createdAt:text('created_at').notNull()},t=>[uniqueIndex('idx_pdf_import_request').on(t.ownerId,t.requestId),uniqueIndex('idx_pdf_import_hash_scope').on(t.ownerId,t.propertyId,t.scopeVersion,t.sha256),index('idx_pdf_import_property').on(t.ownerId,t.propertyId)]);
+
+export const propertyReturnNotices=sqliteTable('property_return_notices',{
+ id:text('id').primaryKey(), ownerId:text('owner_id').notNull(), propertyId:text('property_id').notNull().references(()=>properties.id),
+ stateCode:text('state_code'), worksiteId:text('worksite_id'), scopeVersion:integer('scope_version').notNull(),
+ plannedOn:text('planned_on').notNull(), responsible:text('responsible').notNull(),
+ createdBy:text('created_by').notNull(), createdAt:text('created_at').notNull(),
+ receivedBy:text('received_by'), receivedOn:text('received_on'), receivedTime:text('received_time'),
+ receiptKey:text('receipt_key').unique(), receiptType:text('receipt_type'), receiptSize:integer('receipt_size'), receiptHash:text('receipt_hash'),
+ recordedBy:text('recorded_by'), recordedAt:text('recorded_at'), recordRequest:text('record_request').unique(),
+},t=>[
+ index('idx_property_return_history').on(t.ownerId,t.propertyId,t.scopeVersion,t.createdAt),
+ uniqueIndex('idx_property_return_open').on(t.ownerId,t.propertyId,t.scopeVersion).where(sql`${t.recordedAt} IS NULL`),
+ check('ck_property_return_evidence',sql`(${t.recordedAt} IS NULL AND ${t.receiptKey} IS NULL) OR (${t.recordedAt} IS NOT NULL AND ${t.receiptKey} IS NOT NULL AND ${t.receivedBy} IS NOT NULL AND ${t.receivedOn} IS NOT NULL AND ${t.receivedTime} IS NOT NULL AND ${t.receiptHash} IS NOT NULL AND ${t.receiptType} IS NOT NULL AND ${t.receiptSize} > 0 AND ${t.recordedBy} IS NOT NULL AND ${t.recordRequest} IS NOT NULL)`)
+]);
+
+// Automation failures contain only allow-listed metadata, never payloads or message text.
+export const n8nHealthEvents = sqliteTable('n8n_health_events', {
+  id: text('id').primaryKey(),
+  ownerId: text('owner_id').notNull(),
+  workflowId: text('workflow_id').notNull(),
+  executionId: text('execution_id'),
+  eventType: text('event_type').notNull(),
+  occurredAt: text('occurred_at').notNull(),
+  receivedAt: text('received_at').notNull(),
+}, table => [
+  index('idx_n8n_health_owner_received').on(table.ownerId, table.receivedAt),
+  check('ck_n8n_health_type', sql`${table.eventType} IN ('workflow_failed','trigger_failed')`),
 ]);

@@ -309,3 +309,21 @@ test('international receipts retain a masked destination in the Central without 
     assert.equal(maskWhatsapp(invalid), '');
   }
 });
+
+test('Paraguayan direct receipts retain five masked bullets without widening public-form validation', async () => {
+  const paraguaySender = '595961234567@c.us';
+  const body = {...create(), sender: paraguaySender, messageId: `false_${paraguaySender}_${randomUUID()}`};
+  const created = await call(body);
+  assert.equal(created.status, 201, JSON.stringify(created.data));
+  const {requestNotices} = load('lib/request-notices-runtime.ts');
+  const notice = (await requestNotices.list(ownerOperator.ownerId))
+    .find(row => row.protocol === created.data.protocol);
+  assert.ok(notice);
+  assert.equal(notice.requester, '•••••-4567');
+  assert.ok(!JSON.stringify(notice).includes('595961234567'));
+  const model = load('lib/request-notices.ts');
+  assert.equal(model.normalizeWhatsapp('+595 961 234 567'), '595961234567');
+  assert.equal(model.normalizeWhatsapp('(91) 98888-7777'), '5591988887777');
+  assert.equal(model.normalizeWhatsapp('+1 202 555 0100'), null);
+  assert.equal(model.normalizeWhatsapp('595961234567'), null);
+});

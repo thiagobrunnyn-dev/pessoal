@@ -3,10 +3,10 @@ import {useEffect, useRef, useState, type FormEvent} from 'react';
 import {ArrowLeft, MapPin} from 'lucide-react';
 
 type Status = {configured: boolean; enabled: boolean; revision: number};
-const SITE_ORIGIN = 'https://mobiliza.example.invalid';
+import {MAPS_SITE_ORIGINS} from '../../../lib/google-maps-origins';
 const ENDPOINT = '/api/settings/google-maps';
 const confirmations = [
-  ['referrers_confirmed', 'Restringi os websites à origem exata deste Site e ao mesmo endereço com /*, sem liberar outros domínios ou previews.'],
+  ['referrers_confirmed', 'Restringi os websites aos domínios oficiais listados acima e aos mesmos endereços com /*, sem liberar outros domínios ou previews.'],
   ['api_confirmed', 'Restringi esta chave somente à Maps JavaScript API.'],
   ['quotas_confirmed', 'Defini e conferi pessoalmente as quotas e os limites no Google Cloud, descritos abaixo.'],
   ['costs_confirmed', 'Autorizo o uso da Maps JavaScript API por gestores autenticados e aceito os custos na minha conta Google conforme as condições e limites que defini. Entendo que alertas de orçamento não são uma trava automática de gastos.'],
@@ -114,8 +114,9 @@ export default function GoogleMapsSettings() {
       </section>
       <section className="panel">
         <h2>1. Prepare a chave no Google Cloud</h2>
-        <p>Na sua conta Google, habilite a Maps JavaScript API e crie uma chave para navegador. Restrinja o uso aos dois endereços abaixo e somente à Maps JavaScript API:</p>
-        <ul className="maps-referrers"><li>{SITE_ORIGIN}</li><li>{SITE_ORIGIN + '/*'}</li></ul>
+        <p>Na sua conta Google, habilite a Maps JavaScript API e crie uma chave para navegador. Restrinja o uso aos domínios oficiais abaixo e somente à Maps JavaScript API:</p>
+        <ul className="maps-referrers">{MAPS_SITE_ORIGINS.flatMap(origin => [origin, origin + '/*']).map(referrer => <li key={referrer}>{referrer}</li>)}</ul>
+        <p>Se a chave já estava configurada apenas para o domínio anterior, adicione também o domínio mobilizafacilities.com.br nas restrições de sites da mesma chave. Não é necessário substituir a chave no painel. Mantenha a restrição somente à Maps JavaScript API.</p>
         <p>Defina pessoalmente as quotas e acompanhe os custos. Orçamentos e alertas do Google não interrompem automaticamente o gasto. Este painel não altera quotas, não define um teto financeiro e não comprova as restrições da chave.</p>
         <div className="form-actions"><a href="https://console.cloud.google.com/google/maps-apis/credentials" target="_blank" rel="noopener noreferrer" className="button secondary">Credenciais do Google Cloud</a><a href="https://developers.google.com/maps/documentation/javascript/usage-and-billing" target="_blank" rel="noopener noreferrer" className="text-button">Uso, quotas e cobrança</a></div>
       </section>

@@ -2,7 +2,7 @@
 
 import {useCallback, useEffect, useRef, useState, type ComponentType} from 'react';
 import {createPortal} from 'react-dom';
-import {Download, Pencil, Plus, RefreshCw, X} from 'lucide-react';
+import {Download, Pencil, RefreshCw, X} from 'lucide-react';
 import type {InspectionDetail, InspectionPropertySnapshot, InspectionSummary} from '../../lib/property-inspections';
 import {INSPECTION_LABELS, inspectionPhotoUrl, inspectionSignatureUrl, numberedEnvironments} from '../property-inspection-form';
 import type {InspectionEditorProps} from './property-inspection-editor';
@@ -46,15 +46,16 @@ function InspectionsForProperty({propertyId}: {propertyId: string}) {
     } catch {if (current === editorGeneration.current) setError('Não foi possível abrir o formulário. Tente novamente.');}
     finally {if (current === editorGeneration.current) setOpening(false);}
   }
-  return <section id="vistorias" className="panel property-inspections" aria-labelledby={'inspection-title-' + propertyId}>
-    <div className="piv-heading"><div><h2 id={'inspection-title-' + propertyId}>Vistorias do imóvel</h2><p className="muted">Entrada, devolução e acompanhamento, com ambientes, mobília, fotos e versões preservadas.</p></div><div className="piv-actions"><button type="button" className="button secondary piv-compact" disabled={loading || opening || !!editing || !!selected} onClick={() => void load()} aria-label="Atualizar vistorias"><RefreshCw size={17}/></button><button type="button" className="button piv-compact" disabled={!data || !!data.property.archived_at || opening || !!editing || !!selected} onClick={() => void edit('new')}><Plus size={17}/>Nova vistoria</button></div></div>
-    {data?.property.archived_at && <p className="piv-warning">Imóvel arquivado. O histórico e os PDFs continuam disponíveis. Restaure o imóvel para criar, editar ou assinar vistorias.</p>}
+  // Importing the source PDF is the only entry action. Keep existing native history accessible.
+  if (!data?.inspections.length && !error) return null;
+  return <section id="vistorias-historico" className="panel property-inspections" aria-labelledby={'inspection-title-' + propertyId}>
+    <div className="piv-heading"><div><h2 id={'inspection-title-' + propertyId}>Histórico de vistorias anteriores</h2><p className="muted">Registros existentes, com ambientes, evidências e versões preservadas.</p></div><div className="piv-actions"><button type="button" className="button secondary piv-compact" disabled={loading || opening || !!editing || !!selected} onClick={() => void load()} aria-label="Atualizar vistorias"><RefreshCw size={17}/></button></div></div>
+    {data?.property.archived_at && <p className="piv-warning">Imóvel arquivado. O histórico e os PDFs continuam disponíveis. Restaure o imóvel para editar ou assinar registros existentes.</p>}
     {data?.truncated && <p className="piv-warning">Mostrando as 500 vistorias mais recentes deste imóvel.</p>}
     {notice && <p className="piv-notice" role="status">{notice}</p>}
     {error && <p className="error" role="alert">{error}{data ? ' A lista exibida é da última leitura concluída.' : ''}</p>}
     {loading && <p className="piv-help" role="status">Consultando vistorias…</p>}
     {opening && <p className="piv-help" role="status">Abrindo formulário…</p>}
-    {!loading && data && !data.inspections.length && <div className="piv-empty"><h3>Nenhuma vistoria registrada</h3><p>Crie uma vistoria para registrar o que foi observado neste imóvel.</p></div>}
     <div className="piv-list">{data?.inspections.map(row => <article className="piv-row" key={row.id}><div className="piv-row-heading"><div><h3>{INSPECTION_LABELS[row.inspection_type]} · {date(row.inspected_on)}</h3><p className="muted">Vistoriador declarado: {row.inspector}</p><small>Versão {row.version} · atualizada em {when(row.updated_at)} (Belém)</small></div><span className="pill neutral">{row.version > 1 ? row.version + ' versões' : '1 versão'}</span></div><div className="piv-actions"><button type="button" className="button secondary piv-compact" onClick={() => setSelected({id: row.id})}>Abrir vistoria</button></div></article>)}</div>
     {selected && <InspectionViewer key={selected.id + ':' + (selected.version ?? 'current')} propertyId={propertyId} selected={selected} onClose={() => setSelected(null)} onSelect={setSelected} onEdit={detail => void edit(detail)} onChanged={load}/>}
     {editing && Editor && data && <Editor propertyId={propertyId} property={data.property} initial={editing === 'new' ? null : editing} onClose={() => {const previous = editing; setEditing(null); if (previous !== 'new') setSelected({id: previous.inspection.id, version: previous.inspection.version});}} onSaved={async saved => {setEditing(null); setNotice('Vistoria salva. As versões anteriores e suas evidências foram preservadas.'); setSelected({id: saved.id, version: saved.version}); await load();}}/>}

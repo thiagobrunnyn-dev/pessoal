@@ -28,7 +28,7 @@ async function responsibleOptions(op:Operator){
   const name=row.display_name||invitation?.name||title;
   return [{id,name,revision,email,regional:isRegionalMember(id,email,role,REGIONAL_EMAIL)}];
  });
- return [{id:op.ownerId,name:'Administrador · administrador',revision:0,regional:false},...members];
+ return [{id:op.ownerId,name:'Proprietário de exemplo · administrador',revision:0,regional:false},...members];
 }
 function safe(r:any){return {id:r.id,kind:r.kind,protocol:r.protocol,received_at:r.received_at,status:r.status,revision:r.revision,property_id:r.property_id,client_id:r.client_id,cost_center_id:r.cost_center_id,state_code:r.state_code,assigned_at:r.assigned_at,responsible_name:r.responsible_name,responsible_user_id:r.responsible_user_id,linked_order_id:r.linked_order_id,values:maskNoticeContact(JSON.parse(r.values_json))};}
 export async function intakeList(op:Operator,q:URLSearchParams){

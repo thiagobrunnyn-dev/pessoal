@@ -1,7 +1,7 @@
 // Central do WhatsApp: handlers reais + migrações + SQLite em memória. Sem rede, WAHA ou n8n.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
 const {DatabaseSync} = require('node:sqlite'), {randomUUID} = require('node:crypto');
-const root = path.resolve(__dirname, '..'), OWNER = 'CONFIGURE_VERIFIED_SITE_OWNER_ID', ORIGIN = 'https://qa.example';
+const root = path.resolve(__dirname, '..'), OWNER = require('./owner-fixture-harness.cjs').ownerId, ORIGIN = 'https://qa.example';
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys=ON');
 for (const file of fs.readdirSync(root + '/drizzle').filter(name => /^\d{4}.*\.sql$/.test(name)).sort()) sqlite.exec(fs.readFileSync(root + '/drizzle/' + file, 'utf8'));

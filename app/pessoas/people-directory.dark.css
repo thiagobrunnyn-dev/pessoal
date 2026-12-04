@@ -18,4 +18,5 @@
 :root[data-theme=dark] .person-assignment{border-color:#22394c}
 :root[data-theme=dark] .people-filter-panel{border-color:#22394c}
 :root[data-theme=dark] .people-completeness{color:#d6c299}
+:root[data-theme=dark] .people-pdf-actions>small,:root[data-theme=dark] .people-pdf-actions>div>small{color:var(--muted,#92a7b8)}
 }

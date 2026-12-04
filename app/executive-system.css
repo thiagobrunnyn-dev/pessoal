@@ -1,0 +1,49 @@
+/* Mobíliza operational design. Authenticated shell only; no public pages or modal resets. */
+:root .hub-workspace.executive-design{
+ --hub-bg:#f1f4f3;--hub-surface:#fff;--hub-surface-2:#e8efee;--hub-line:#d2dee1;--hub-line-soft:#e5edee;
+ --hub-ink:#173443;--hub-muted:#45616e;--hub-side:#173443;--hub-header:#fff;
+ --hub-accent:#ac430d;--hub-accent-ink:#a44113;--hub-accent-soft:#fce9df;--hub-accent-line:#e8bcaa;
+ --hub-track:#e0edf0;--hub-card:#fff;--hub-shadow:0 4px 16px -13px #142d3d30;
+ background:var(--hub-bg);color:var(--hub-ink);
+}
+:root[data-theme=dark] .hub-workspace.executive-design{
+ --hub-bg:#0d2030;--hub-surface:#142d3d;--hub-surface-2:#1d3747;--hub-line:#2b4656;--hub-line-soft:#223c4c;
+ --hub-ink:#f1f7fa;--hub-muted:#b8cbd5;--hub-side:#0b1b29;--hub-header:#102535;
+ --hub-accent:#ffa36d;--hub-accent-ink:#ffb183;--hub-accent-soft:#492c27;--hub-accent-line:#8e5c42;
+ --hub-track:#234051;--hub-card:#142d3d;--hub-shadow:0 5px 22px -18px #000a;
+ background:var(--hub-bg);
+}
+:root .executive-design .hub-compact-header{border-top:2px solid #eb7135}
+:root .executive-design .hub-side-brand img,:root .executive-design .hub-mobile-brand img{
+ background:#0d2030;box-shadow:0 0 0 1px #73a2b955;border-radius:9px;
+}
+:root .executive-design .hub-navigation-links a.hub-nav-current{
+ background:#234051;border-color:#385867;color:#fff;box-shadow:inset 3px 0 #f58f54;
+}
+:root .executive-design .hub-side-brand{border-bottom-color:#eb7135}
+:root .executive-design .app-content .shell :is(.page-title,.heading,.shell-heading,.intro) h1{
+ font-family:Manrope,var(--font-sans);font-weight:700;letter-spacing:-.035em;color:var(--hub-ink);
+}
+:root .executive-design .app-content .shell>header h1,
+:root .executive-design .app-content .shell>section:first-of-type h1{letter-spacing:-.03em}
+:root .executive-design .app-content .shell>.panel,
+:root .executive-design .app-content .shell>.card{
+ border-color:var(--hub-line);background:var(--hub-surface);box-shadow:var(--hub-shadow);
+}
+:root .executive-design .hub-service-by-status .hub-service-split li{
+ display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;
+}
+:root .executive-design .hub-service-by-status .hub-service-split li span{display:flex;align-items:center;gap:6px}
+:root .executive-design .hub-service-by-status .hub-service-split i{width:8px;height:8px;border-radius:50%;flex:none}
+:root .executive-design .hub-service-by-status :is(.chart-status-open,.tone-status-open){background:#ed8a55;stroke:#ed8a55}
+:root .executive-design .hub-service-by-status :is(.chart-status-in_progress,.tone-status-in_progress){background:#598da7;stroke:#598da7}
+:root .executive-design .hub-service-by-status :is(.chart-status-pending,.tone-status-pending){background:#b46c54;stroke:#b46c54}
+:root .executive-design .hub-service-by-status :is(.chart-status-evidence_pending,.tone-status-evidence_pending){background:#a98abe;stroke:#a98abe}
+:root .executive-design .hub-service-by-status :is(.chart-status-completed,.tone-status-completed){background:#4caaa9;stroke:#4caaa9}
+:root .executive-design .hub-service-by-status :is(.chart-status-not_performed,.tone-status-not_performed){background:#8d9eab;stroke:#8d9eab}
+:root .executive-design .hub-service-regions{margin:10px 0;color:var(--hub-ink)}
+:root .executive-design .hub-service-regions summary{cursor:pointer;font-weight:600;font-size:13px;padding:8px 0}
+@media(max-width:430px){
+ :root .executive-design .hub-service-by-status{grid-template-columns:auto minmax(0,1fr);gap:10px}
+ :root .executive-design .hub-service-by-status .hub-service-split{min-width:0;margin-left:0}
+}

@@ -177,13 +177,16 @@ function ChatPanel({id, properties, onClose, onDone}: {id: string; properties: {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+  const [pendingRole, setPendingRole] = useState<{id: string; role: GroupRole; revision: number} | null>(null);
+  const posting = useRef(false);
   const [consent, setConsent] = useState(false);
   const requestId = useRef('');
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {heading.current?.focus();}, []);
 
   async function run(body: Record<string, unknown>, message: string) {
-    if (busy) return false;
+    if (posting.current) return false;
+    posting.current = true;
     setBusy(true);
     setFailure('');
     try {
@@ -195,6 +198,7 @@ function ChatPanel({id, properties, onClose, onDone}: {id: string; properties: {
       setFailure(errorText(cause, 'Não foi possível confirmar.'));
       return false;
     } finally {
+      posting.current = false;
       setBusy(false);
     }
   }
@@ -207,9 +211,18 @@ function ChatPanel({id, properties, onClose, onDone}: {id: string; properties: {
   }
   const chat = data?.chat;
   function toggleRole(role: GroupRole, enabled: boolean, revision: number) {
-    const text = GROUP_ROLE_TEXT[role];
-    if (enabled && !window.confirm(text.confirm)) return;
-    void run({action: 'group_role', chat_id: id, role, enabled, expected_revision: revision}, enabled ? text.given : text.taken);
+    if (posting.current) return;
+    if (enabled) {
+      setPendingRole({id, role, revision});
+      return;
+    }
+    void run({action: 'group_role', chat_id: id, role, enabled, expected_revision: revision}, GROUP_ROLE_TEXT[role].taken);
+  }
+  async function confirmRole() {
+    if (posting.current || !pendingRole || pendingRole.id !== id || chat?.id !== id || !data?.can_manage) return;
+    const {role, revision} = pendingRole;
+    const saved = await run({action: 'group_role', chat_id: id, role, enabled: true, expected_revision: revision}, GROUP_ROLE_TEXT[role].given);
+    if (saved) setPendingRole(null);
   }
   return <section className="panel wa-chat" aria-busy={loading}>
     <div className="section-heading"><div><h2 ref={heading} tabIndex={-1}>{chat?.name || 'Grupo'}</h2>{chat && <p className="muted">{[chat.property_name, chat.participants_count ? chat.participants_count + ' participantes' : ''].filter(Boolean).join(' · ')}</p>}{chat && <RoleBadges chat={chat}/>}</div><button type="button" className="button secondary" aria-label="Fechar grupo" onClick={onClose}><X size={18}/></button></div>
@@ -228,9 +241,18 @@ function ChatPanel({id, properties, onClose, onDone}: {id: string; properties: {
         <label className="field"><span>Imóvel relacionado (opcional)</span><select value={chat.property_id || ''} onChange={event => void run({action: 'link_property', chat_id: id, property_id: event.target.value || null, expected_revision: chat.revision}, 'Imóvel do grupo atualizado.')}><option value="">Nenhum</option>{properties.map(property => <option key={property.id} value={property.id}>{property.name}</option>)}</select><small>Os avisos das solicitações deste imóvel são enviados a este grupo.</small></label>
         {(['requests', 'management'] as const).map(role => {
           const active = role === 'requests' ? !!chat.requests_default : !!chat.management_default;
+          const confirming = !active && pendingRole?.id === id && chat.id === id && pendingRole.role === role;
+          const warningId = 'wa-role-warning-' + role;
           return <div key={role}>
             <p className="muted">{GROUP_ROLE_TEXT[role].help}</p>
-            <div className="form-actions"><button type="button" className="button secondary" onClick={() => toggleRole(role, !active, chat.revision)}>{active ? GROUP_ROLE_TEXT[role].off : GROUP_ROLE_TEXT[role].on}</button></div>
+            <div className="form-actions"><button type="button" className="button secondary" aria-expanded={active ? undefined : confirming} onClick={() => toggleRole(role, !active, chat.revision)}>{active ? GROUP_ROLE_TEXT[role].off : GROUP_ROLE_TEXT[role].on}</button></div>
+            {confirming && <div role="group" aria-labelledby={warningId}>
+              <p className="clean-access-note" id={warningId} role="status">{GROUP_ROLE_TEXT[role].confirm}</p>
+              <div className="form-actions">
+                <button type="button" className="button" aria-describedby={warningId} onClick={() => void confirmRole()}>{role === 'requests' ? 'Confirmar grupo geral' : 'Confirmar grupo da gestão'}</button>
+                <button type="button" className="button secondary" onClick={() => setPendingRole(null)}>Cancelar</button>
+              </div>
+            </div>}
           </div>;
         })}
       </fieldset>}

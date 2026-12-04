@@ -16,11 +16,11 @@ export type OccupancyPropertySummary = OccupancyMetrics & {
 export type OccupancyRoom = {
   id: string; property_id: string; name: string; capacity: number | null;
   capacity_confirmed: boolean; revision: number; occupied_count: number;
-  available_count: number | null; scope_changed: boolean;
+  available_count: number | null; scope_changed: boolean; photo_asset_id?: string | null;
 };
 export type OccupancyStay = {
   id: string; property_id: string; room_id: string; room_name: string; slot_number: number;
-  person_profile_id: string; person_name_pending?: boolean; person_name: string; person_title: string; shift: string;
+  person_profile_id: string; person_photo_asset_id?: string | null; person_name_pending?: boolean; person_name: string; person_title: string; shift: string;
   entry_on: string | null; recorded_at: string; exit_on: string | null; planned_exit_on: string | null; revision: number;
   client_id: string | null; client_name: string | null; cost_center_id: string | null; cost_center_name: string | null; assignment_captured_at: string | null; assignment_unavailable?: boolean;
   state_code: string | null; worksite_id: string | null; scope_changed: boolean;

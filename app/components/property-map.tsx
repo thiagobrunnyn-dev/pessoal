@@ -4,7 +4,7 @@ import {MapPin, Navigation, X} from 'lucide-react';
 import OpenStreetMapPropertyMap from './property-map-osm';
 import {validMapPoint, type MapPoint} from '../../lib/google-maps-browser';
 
-const SITE_ORIGIN = 'https://mobiliza.example.invalid';
+import {isMapsSiteOrigin} from '../../lib/google-maps-origins';
 type Props = {propertyId: string; initial: MapPoint | null; onSave: (point: MapPoint) => Promise<boolean>; onClose: () => void; busy: boolean; error: string};
 export default function PropertyMap({propertyId, initial, onSave, onClose, busy, error}: Props) {
   const [provider, setProvider] = useState<'google' | 'osm' | null>(null);
@@ -22,7 +22,9 @@ export default function PropertyMap({propertyId, initial, onSave, onClose, busy,
   const closeRef = useRef(onClose);
   useEffect(() => {initialPoint.current = point; busyRef.current = busy; closeRef.current = onClose;}, [point, busy, onClose]);
   function send(type: string, extra: Record<string, unknown> = {}) {
-    frame.current?.contentWindow?.postMessage({type, token: token.current, property_id: propertyId, ...extra}, SITE_ORIGIN);
+    const siteOrigin = window.location.origin;
+    if (!isMapsSiteOrigin(siteOrigin)) return;
+    frame.current?.contentWindow?.postMessage({type, token: token.current, property_id: propertyId, ...extra}, siteOrigin);
   }
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -33,16 +35,18 @@ export default function PropertyMap({propertyId, initial, onSave, onClose, busy,
   }, []);
   useEffect(() => {
     if (provider !== 'google') return;
+    const siteOrigin = window.location.origin;
+    if (!isMapsSiteOrigin(siteOrigin)) return;
     let currentFrame = '';
     const timer = window.setTimeout(() => setMapError('O editor não abriu. Confira se sua sessão está ativa ou use OpenStreetMap.'), 20000);
     const receive = (event: MessageEvent) => {
-      if (event.origin !== SITE_ORIGIN || event.source !== frame.current?.contentWindow || !event.data || typeof event.data !== 'object') return;
+      if (event.origin !== siteOrigin || event.source !== frame.current?.contentWindow || !event.data || typeof event.data !== 'object') return;
       const data = event.data as Record<string, unknown>;
       if (data.property_id !== propertyId) return;
       if (data.type === 'mbl-map-frame-ready' && typeof data.frame_id === 'string' && /^[a-f0-9-]{36}$/.test(data.frame_id) && data.frame_id !== currentFrame) {
         currentFrame = data.frame_id; token.current = crypto.randomUUID();
         gpsGeneration.current++; setLocating(false); setReady(false); setMapError(''); window.clearTimeout(timer);
-        frame.current?.contentWindow?.postMessage({type: 'mbl-map-init', frame_id: currentFrame, token: token.current, property_id: propertyId, initial: initialPoint.current}, SITE_ORIGIN);
+        frame.current?.contentWindow?.postMessage({type: 'mbl-map-init', frame_id: currentFrame, token: token.current, property_id: propertyId, initial: initialPoint.current}, siteOrigin);
         return;
       }
       if (data.token !== token.current) return;

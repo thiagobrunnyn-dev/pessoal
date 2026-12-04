@@ -1,11 +1,11 @@
 'use client';
 // Interactive pieces of the public home. Everything here works on the visitor's device only:
-// no form, summary or assistant answer is sent anywhere.
-import {useEffect, useRef, useState, type CSSProperties, type FormEvent} from 'react';
-import {AirVent, ArrowRight, BedDouble, Building2, Cog, LogIn, Menu, Sparkles, Trees, WashingMachine, X, Zap, type LucideIcon} from 'lucide-react';
+// no assistant answer or theme preference is sent anywhere.
+import {useEffect, useRef, useState, type CSSProperties} from 'react';
+import {AirVent, ArrowRight, BedDouble, Building2, Cog, LogIn, MoreVertical, Moon, Sparkles, Sun, Trees, WashingMachine, X, Zap, type LucideIcon} from 'lucide-react';
+import {HOME_THEME_KEY} from './public-home-theme';
 import styles from './public-home.module.css';
 
-const INTEREST_EVENT = 'mobiliza:interesse';
 const ASSISTANT_EVENT = 'mobiliza:assistente';
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -14,37 +14,64 @@ const NAV_LINKS = [
   {href: '#solucoes', label: 'Soluções'},
   {href: '#como', label: 'Como trabalhamos'},
   {href: '#historia', label: 'Nossa história'},
-  {href: '#solicitacoes', label: 'Solicitações'},
 ];
 
-/** Header navigation, the two header actions and the small-screen menu button. */
-export function HomeNav({signInHref}: {signInHref: string}) {
-  const [open, setOpen] = useState(false);
+/** The public site's theme is local to this page and never writes the panel's cookie. */
+function HomeThemeSwitch() {
+  const button = useRef<HTMLButtonElement>(null);
+  const [night, setNight] = useState(false);
   useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
-  const close = () => setOpen(false);
+    const root = button.current?.closest<HTMLElement>('[data-home-root]');
+    if (root) setNight(root.dataset.homeTheme === 'dark');
+  }, []);
+
+  function toggle() {
+    const root = button.current?.closest<HTMLElement>('[data-home-root]');
+    if (!root) return;
+    const next = root.dataset.homeTheme !== 'dark';
+    const theme = next ? 'dark' : 'light';
+    root.dataset.homeTheme = theme;
+    setNight(next);
+    try {window.localStorage.setItem(HOME_THEME_KEY, theme);} catch {/* Still works for this visit. */}
+  }
+
   return (
-    <>
-      <nav id="home-nav" className={open ? `${styles.nav} ${styles.navOpen}` : styles.nav} aria-label="Navegação principal">
-        {NAV_LINKS.map(link => <a key={link.href} href={link.href} onClick={close}>{link.label}</a>)}
-        <a className={styles.navExtra} href="#contato" onClick={close}>Fale com a Mobíliza</a>
+    <button type="button" ref={button} className={styles.homeThemeSwitch} onClick={toggle} aria-pressed={night} aria-label="Modo escuro">
+      <Moon size={18} className={styles.homeMoon} aria-hidden="true"/>
+      <Sun size={18} className={styles.homeSun} aria-hidden="true"/>
+    </button>
+  );
+}
+
+/** On mobile, the same three-dot menu keeps navigation and panel access available. */
+export function HomeNav({signInHref}: {signInHref: string}) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  const close = () => { if (menu.current) menu.current.open = false; };
+  return (
+    <div className={styles.headerControls}>
+      <nav className={styles.nav} aria-label="Navegação principal">
+        {NAV_LINKS.map(link => <a key={link.href} href={link.href}>{link.label}</a>)}
       </nav>
-      <a className={`${styles.btn} ${styles.btnSmall} ${styles.btnGhost} ${styles.headerLogin}`} href={signInHref} target="_top">
-        <LogIn size={16} aria-hidden="true"/> Entrar no painel
-      </a>
       <a className={`${styles.btn} ${styles.btnSmall} ${styles.headerCta}`} href="#contato">
         Fale com a Mobíliza <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/>
       </a>
-      <button type="button" className={styles.menuButton} aria-controls="home-nav" aria-expanded={open} aria-label={open ? 'Fechar menu' : 'Abrir menu'} onClick={() => setOpen(value => !value)}>
-        {open ? <X size={22} aria-hidden="true"/> : <Menu size={22} aria-hidden="true"/>}
-      </button>
-    </>
+      <HomeThemeSwitch/>
+      <details ref={menu} className={styles.teamMenu} onKeyDown={event => {
+        if (event.key === 'Escape' && menu.current?.open) {
+          close();
+          menu.current.querySelector('summary')?.focus();
+        }
+      }}>
+        <summary aria-label="Mais opções" title="Mais opções"><MoreVertical size={20} aria-hidden="true"/></summary>
+        <div className={styles.teamDropdown}>
+          <div className={styles.mobileNavLinks}>
+            {NAV_LINKS.map(link => <a key={link.href} href={link.href} onClick={close}>{link.label}</a>)}
+            <a href="#contato" onClick={close}>Fale com a Mobíliza</a>
+          </div>
+          <a href={signInHref} target="_top"><LogIn size={16} aria-hidden="true"/> Entrar no painel</a>
+        </div>
+      </details>
+    </div>
   );
 }
 
@@ -113,14 +140,13 @@ const SOLUTIONS: {number: string; name: string; lines: [string, string]; detail:
   {number: '06', name: 'Serviços elétricos', lines: ['Serviços', 'elétricos'], detail: 'Serviços de manutenção elétrica em instalações.', category: 'espacos', icon: Zap},
   {number: '07', name: 'Manutenção de equipamentos', lines: ['Manutenção', 'de equipamentos'], detail: 'Manutenção de equipamentos utilizados na operação.', category: 'espacos', icon: Cog},
 ];
-const SERVICE_OPTIONS = [...SOLUTIONS.map(solution => solution.name), 'Mais de uma solução'];
 const FILTERS: {key: 'all' | Category; label: string}[] = [
   {key: 'all', label: 'Todas as soluções'},
   {key: 'pessoas', label: 'Apoio às equipes'},
   {key: 'espacos', label: 'Espaços e infraestrutura'},
 ];
 
-/** Service cards with the two group filters. "Tenho interesse" pre-selects the service in the contact form. */
+/** Service cards with the two group filters. "Tenho interesse" leva ao contato comercial. */
 export function SolutionsBoard() {
   const [filter, setFilter] = useState<'all' | Category>('all');
   return (
@@ -139,53 +165,18 @@ export function SolutionsBoard() {
             <div className={styles.lineIcon}><solution.icon size={36} strokeWidth={1.4} aria-hidden="true"/></div>
             <h3>{solution.lines[0]}<br/>{solution.lines[1]}</h3>
             <p>{solution.detail}</p>
-            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(INTEREST_EVENT, {detail: solution.name}))}>
+            <a href="#contato" className={styles.cardContact} aria-label={`Tenho interesse: ${solution.name}`}>
               Tenho interesse <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/>
-            </button>
+            </a>
           </article>
         ))}
         <div className={`${styles.serviceCard} ${styles.question}`} style={{'--card-index': SOLUTIONS.length} as CSSProperties}>
           <p>Precisa de mais<br/>de um serviço?</p>
           <h3>Conte o que<br/>você precisa.</h3>
-          <a href="#contato" className={styles.textLink}>Descreva sua necessidade <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/></a>
+          <a href="#contato" className={styles.textLink}>Fale com a Mobíliza <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/></a>
         </div>
       </div>
     </>
-  );
-}
-
-/** Contact brief. It only writes a summary on the page; nothing is sent. */
-export function BriefForm() {
-  const [service, setService] = useState('');
-  const [need, setNeed] = useState('');
-  const [summary, setSummary] = useState('');
-  const needField = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    const onInterest = (event: Event) => {
-      const name = (event as CustomEvent<string>).detail;
-      if (SERVICE_OPTIONS.includes(name)) setService(name);
-      document.getElementById('contato')?.scrollIntoView({behavior: reducedMotion() ? 'auto' : 'smooth'});
-      needField.current?.focus({preventScroll: true});
-    };
-    window.addEventListener(INTEREST_EVENT, onInterest);
-    return () => window.removeEventListener(INTEREST_EVENT, onInterest);
-  }, []);
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSummary(`Resumo preparado para revisão\n\nSolução: ${service}\nNecessidade: ${need.trim()}\n\nNenhuma solicitação foi enviada. O canal comercial será conectado após validação.`);
-  }
-  return (
-    <form className={styles.form} onSubmit={submit}>
-      <label htmlFor="home-service">Qual solução você procura?</label>
-      <select id="home-service" required value={service} onChange={event => setService(event.target.value)}>
-        <option value="">Selecione uma solução</option>
-        {SERVICE_OPTIONS.map(option => <option key={option}>{option}</option>)}
-      </select>
-      <label htmlFor="home-need">Conte um pouco sobre sua necessidade</label>
-      <textarea ref={needField} id="home-need" rows={4} maxLength={1200} placeholder="Ex.: tipo de serviço, cidade e prazo desejado" required value={need} onChange={event => setNeed(event.target.value)}/>
-      <button className={styles.btn} type="submit">Preparar resumo <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/></button>
-      <output className={styles.summary} aria-live="polite">{summary}</output>
-    </form>
   );
 }
 
@@ -193,7 +184,7 @@ const ASSISTANT_REPLIES = {
   hospedagem: 'A hospedagem corporativa atende profissionais e equipes a trabalho. Para preparar sua demanda, informe a cidade, a quantidade aproximada de pessoas e o período desejado.',
   lavanderia: 'A lavanderia industrial atende às necessidades têxteis da operação. Para preparar sua demanda, descreva os tipos de peças, o volume estimado e a frequência necessária.',
   manutencao: 'As frentes incluem manutenção predial, áreas verdes, climatização e refrigeração, serviços elétricos e manutenção de equipamentos. Conte qual estrutura precisa de atenção e em que local.',
-  integradas: 'Você pode reunir hospedagem corporativa, lavanderia industrial e manutenção em uma mesma descrição. Para cada frente, informe o serviço desejado, local, período e detalhes relevantes. No formulário, escolha Mais de uma solução. O resumo fica apenas nesta página: nada é enviado ou executado.',
+  integradas: 'Você pode reunir hospedagem corporativa, lavanderia industrial e manutenção em uma mesma descrição. Para cada frente, informe o serviço desejado, local, período e detalhes relevantes. Para conversar sobre sua necessidade, use o WhatsApp comercial na seção de contato. A demonstração não envia nem executa nada.',
 };
 const ASSISTANT_OPTIONS: {key: keyof typeof ASSISTANT_REPLIES; label: string}[] = [
   {key: 'hospedagem', label: 'Hospedagem corporativa'},
@@ -245,7 +236,7 @@ export function AssistantDemo() {
             {ASSISTANT_OPTIONS.map(option => <button key={option.key} type="button" aria-pressed={reply === ASSISTANT_REPLIES[option.key]} onClick={() => setReply(ASSISTANT_REPLIES[option.key])}>{option.label}</button>)}
           </div>
           <p className={styles.chatResponse} aria-live="polite">{reply}</p>
-          <a href="#contato" className={styles.chatContact} onClick={close}>Preparar minha demanda <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/></a>
+          <a href="#contato" className={styles.chatContact} onClick={close}>Ir para o contato comercial <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/></a>
           <small>*Demonstração com respostas pré-definidas. Sem IA conectada, sistemas integrados, atendimento real ou envio de dados. A proposta de disponibilidade 24h depende de implementação.</small>
         </div>
       </dialog>

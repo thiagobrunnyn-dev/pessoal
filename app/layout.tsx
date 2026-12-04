@@ -14,7 +14,7 @@ export const metadata:Metadata={
  robots:{index:false,follow:false},
  manifest:'/manifest.webmanifest',
  appleWebApp:{capable:true,title:'MOBILIZA GESTÃO',statusBarStyle:'default'},
- icons:{icon:[{url:'/icons/favicon-symbol-32-v54.png',sizes:'32x32',type:'image/png'},{url:'/icons/favicon-symbol-16-v54.png',sizes:'16x16',type:'image/png'}],apple:[{url:'/icons/apple-touch-symbol-180-v54.png',sizes:'180x180',type:'image/png'}]},
+ icons:{icon:[{url:'/icons/favicon-symbol-32-v54.png',sizes:'32x32',type:'image/png'},{url:'/icons/favicon-symbol-16-v54.png',sizes:'16x16',type:'image/png'}],apple:[{url:'/icons/apple-touch-mobiliza-circuito-180.png',sizes:'180x180',type:'image/png'}]},
  other:{'apple-mobile-web-app-capable':'yes'}
 };
 export const viewport:Viewport={width:'device-width',initialScale:1,themeColor:'#ed641a'};

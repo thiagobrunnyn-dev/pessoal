@@ -1,5 +1,6 @@
 'use client';
 import {filterPeople,emptyPeopleFilters,missingPersonData,type PeopleFilters} from '../../lib/people-filters';
+import {directoryPdfSnapshot} from './people-directory-pdf';
 import PeopleFilterControls from './people-filter-controls';
 import PersonAssignmentFields,{type PersonClient,type PersonCenter,type PersonCatalog} from './person-assignment-fields';
 import {MEMBER_ROLES} from '../../lib/member-roles';
@@ -10,7 +11,7 @@ import GuestDocuments from '../components/guest-documents';
 import PhotoFileControls from '../components/photo-file-controls';
 
 import {useCallback, useEffect, useRef, useState, lazy, Suspense, type FormEvent} from 'react';
-import {ArrowLeft, Plus, RefreshCw, Users, X} from 'lucide-react';
+import {ArrowLeft, Plus, RefreshCw, Users, X, FileDown} from 'lucide-react';
 import {BRAZIL_STATES} from '../../lib/brazil-states';
 import {prepareProfilePhoto} from './profile-photo';
 import './people-directory.css';
@@ -98,10 +99,18 @@ export default function PeopleDirectory({displayName, accessTitle, view = 'activ
   const status = view === 'archived' ? 'archived' : 'active';
   const [search, setSearch] = useState('');
   const [filters,setFilters]=useState<PeopleFilters>({...emptyPeopleFilters});
+  const pdfFilterKey=JSON.stringify([filters,search]);
+  const pdfCurrentKey=useRef(pdfFilterKey);pdfCurrentKey.current=pdfFilterKey;
   const [entry, setEntry] = useState<Entry | null>(null);
   const [loading, setLoading] = useState(view !== 'trash');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pdfBusy,setPdfBusy]=useState(false);
+  const pdfRequest=useRef(false);
+  const [pdfReady,setPdfReady]=useState<{url:string;filename:string;count:number}|null>(null);
+  const pdfUrls=useRef<string[]>([]);
+  useEffect(()=>{setPdfReady(null);},[pdfFilterKey]);
+  useEffect(()=>()=>{pdfUrls.current.forEach(url=>URL.revokeObjectURL(url));},[]);
   const [numbering, setNumbering] = useState(false);
   const numberingRequest = useRef(false);
   const alive = useRef(false);
@@ -183,6 +192,25 @@ export default function PeopleDirectory({displayName, accessTitle, view = 'activ
   const availableSupervisors=data?supervisorOptions(data):[];
   const profiles=filterPeople(baseProfiles,filters,search,availableSupervisors);
 
+  async function exportPdf(){
+    if(pdfRequest.current||loading||!data||!profiles.length||entry||numbering||guests||view!=='active')return;
+    pdfRequest.current=true;setPdfBusy(true);setError('');setPdfReady(null);
+    const snapshot=directoryPdfSnapshot(profiles,filters,search,availableSupervisors,data.regional);
+    // Open synchronously in the tap gesture so Safari can show/save the local PDF.
+    const selectedKey=pdfFilterKey;
+    let tab:Window|null=null;
+    try{tab=window.open('about:blank','_blank');if(tab){tab.opener=null;tab.document.title='Gerando PDF';tab.document.body.textContent='Gerando PDF dos colaboradores filtrados…';}}catch{try{tab?.close();}catch{}tab=null;}
+    try{
+      const {buildDirectoryPdf}=await import('./people-directory-pdf');
+      const result=await buildDirectoryPdf(snapshot);
+      if(!alive.current){tab?.close();return;}
+      const url=URL.createObjectURL(new Blob([new Uint8Array(result.bytes)],{type:'application/pdf'}));
+      pdfUrls.current.push(url);if(pdfCurrentKey.current===selectedKey)setPdfReady({url,filename:result.filename,count:snapshot.rows.length});
+      try{if(tab&&!tab.closed)tab.location.href=url;}catch{/* The ready links remain available when navigation is blocked. */}
+    }catch{tab?.close();if(alive.current)setError('Não foi possível gerar o PDF. Tente novamente.');}
+    finally{pdfRequest.current=false;if(alive.current)setPdfBusy(false);}
+  }
+
   return <>
     <header className="topbar">
       <a className="brand" href="/"><img src="/mobiliza-logo-0cff20bedde7.jpeg" width={48} height={48} alt="Mobiliza Facilities"/><span>MOBILIZA GESTÃO<br/><strong>{guests?'Hóspedes':'Colaboradores'}</strong></span></a>
@@ -210,6 +238,11 @@ export default function PeopleDirectory({displayName, accessTitle, view = 'activ
           <label className="field"><span>Buscar nome ou número</span><input type="search" value={search} onChange={event => setSearch(event.target.value)}/></label>
         </div>
         {data&&<PeopleFilterControls rows={baseProfiles} filters={filters} supervisors={availableSupervisors} regional={data.regional} disabled={loading||!!entry||numbering} onChange={setFilters} onClear={()=>{setFilters({...emptyPeopleFilters});setSearch('');}} hasSearch={!!search.trim()}/>}
+        {!guests&&view==='active'&&<div className="people-pdf-actions">
+          <button type="button" className="button secondary" disabled={pdfBusy||loading||!data||!profiles.length||!!entry||numbering} onClick={()=>void exportPdf()}><FileDown size={18}/>{pdfBusy?'Gerando PDF…':'Gerar PDF'}</button>
+          <small>Somente os colaboradores deste resultado, na ordem exibida.</small>
+          {pdfReady&&<div role="status"><span>PDF pronto · {pdfReady.count} colaborador(es). </span><a href={pdfReady.url} target="_blank" rel="noopener noreferrer">Abrir PDF</a>{' · '}<a href={pdfReady.url} download={pdfReady.filename}>Baixar PDF</a><small>No iPhone, abra o PDF e use Compartilhar → Salvar em Arquivos. O PDF retrata os filtros no momento da geração.</small></div>}
+        </div>}
         {loading ? <p role="status">Carregando cadastros…</p> : !data ? <div className="empty"><h3>Lista indisponível</h3><button type="button" className="button secondary" onClick={() => void load()}>Tentar novamente</button></div>
           : !profiles.length ? <div className="empty"><div className="empty-icon"><Users size={30}/></div><h3>Nenhuma pessoa neste filtro</h3><p>{view === 'archived' ? 'Nenhum cadastro arquivado corresponde à busca.' : 'Altere a busca ou cadastre uma pessoa.'}</p></div>
             : profiles.map(profile => <article className="handover-card people-card" key={profile.id}>

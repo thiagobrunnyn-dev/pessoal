@@ -1,225 +1,141 @@
-// Generated PDFs exercise the real validator entirely in memory.
+// Synthetic PDFs only. Exercise the actual validator without rewriting accepted files.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const path = require('node:path');
-const { createHash } = require('node:crypto');
 const ts = require('typescript');
-const { PDFDocument, PDFName, PDFRef, PDFString } = require('pdf-lib');
-
-const root = path.resolve(__dirname, '..');
-const cache = new Map();
-
-function load(relativePath) {
-  const filename = path.resolve(root, relativePath);
-  if (cache.has(filename)) return cache.get(filename).exports;
-  const module = { exports: {} };
-  cache.set(filename, module);
-  const compiled = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      esModuleInterop: true,
-    },
-  }).outputText;
-  const localRequire = id => {
-    if (id.startsWith('.')) {
-      const dependency = path.resolve(path.dirname(filename), id);
-      return load(path.extname(dependency) ? dependency : dependency + '.ts');
-    }
-    return require(id);
-  };
-  new Function('require', 'module', 'exports', compiled)(localRequire, module, module.exports);
-  return module.exports;
+const {createHash} = require('node:crypto');
+const {PDFDocument,PDFName,PDFRef,PDFString,PDFNumber} = require('pdf-lib');
+const cache = {};
+function load(file) {
+ if(cache[file])return cache[file].exports;
+ const mod={exports:{}};
+ cache[file]=mod;
+ const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
+ }).outputText;
+ new Function('require','module','exports',code)(id=>id==='./http-security'?load('lib/http-security.ts'):require(id),mod,mod.exports);
+ return mod.exports;
 }
-
-const { readMuralPdf, MURAL_FILE_LIMIT } = load('lib/mural-pdf.ts');
-const { RequestError } = load('lib/http-security.ts');
-const results = [];
-
-async function test(name, action) {
-  try {
-    await action();
-    results.push({ name, passed: true });
-    console.log('PASS', name);
-  } catch (error) {
-    results.push({ name, passed: false });
-    console.error('FAIL', name, error.stack);
-  }
+const {readMuralPdf,MURAL_FILE_LIMIT}=load('lib/mural-pdf.ts');
+const {RequestError}=load('lib/http-security.ts');
+const N=PDFName.of;
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+async function make(edit=()=>{}) {
+ const doc=await PDFDocument.create();
+ for(let n=0;n<4;n++)doc.addPage();
+ await edit(doc);
+ return doc.save({useObjectStreams:false});
 }
-
-async function pdf(configure = () => {}) {
-  const document = await PDFDocument.create();
-  for (let page = 0; page < 4; page++) document.addPage();
-  configure(document);
-  return document.save();
+const fit=(doc,page=doc.getPages()[0].ref,mode=N('Fit'))=>doc.context.obj([page,mode]);
+const open=(doc,value)=>doc.catalog.set(N('OpenAction'),value);
+const file=bytes=>new File([bytes],'synthetic.pdf',{type:'application/pdf'});
+async function accepted(bytes) {
+ const result=await readMuralPdf(file(bytes));
+ assert.deepEqual(result.bytes,bytes);
+ assert.equal(result.sha256,hash(bytes));
+ assert.equal(result.pages,4);
+ assert.equal(result.size,bytes.length);
+ assert.equal(result.filename,'synthetic.pdf');
 }
-
-function file(bytes, filename = 'laudo.pdf', type = 'application/pdf') {
-  return new File([bytes], filename, { type });
+async function rejected(bytes,automatic=false) {
+ await assert.rejects(readMuralPdf(file(bytes)),error=>error instanceof RequestError&&error.status===400&&
+  (!automatic||error.message==='Este PDF contém uma ação automática. Exporte uma versão de impressão.'));
 }
-
-function fitDestination(document, page = 0) {
-  return document.context.obj([document.getPages()[page].ref, 'Fit']);
-}
-
-async function assertPreserved(bytes) {
-  const result = await readMuralPdf(file(bytes));
-  assert.deepEqual(result.bytes, bytes);
-  assert.equal(result.size, bytes.length);
-  assert.equal(result.pages, 4);
-  assert.equal(result.sha256, createHash('sha256').update(bytes).digest('hex'));
-}
-
-async function assertRejected(configure) {
-  const bytes = await pdf(configure);
-  await assert.rejects(readMuralPdf(file(bytes)), error => error instanceof RequestError && error.status === 400);
-}
-
-(async () => {
-  await test('ordinary PDFs retain their exact bytes and hash', async () => {
-    await assertPreserved(await pdf());
-  });
-
-  await test('catalog OpenAction may fit the first real page without changing the PDF', async () => {
-    await assertPreserved(await pdf(document => {
-      document.catalog.set(PDFName.of('OpenAction'), fitDestination(document));
-    }));
-  });
-
-  await test('catalog OpenAction may fit another real page', async () => {
-    await assertPreserved(await pdf(document => {
-      document.catalog.set(PDFName.of('OpenAction'), fitDestination(document, 3));
-    }));
-  });
-
-  await test('an indirect Fit destination must still identify a real page', async () => {
-    await assertPreserved(await pdf(document => {
-      const destination = document.context.register(fitDestination(document));
-      document.catalog.set(PDFName.of('OpenAction'), destination);
-    }));
-  });
-
-  await test('automatic JavaScript action dictionaries remain rejected', async () => {
-    await assertRejected(document => {
-      document.catalog.set(PDFName.of('OpenAction'), document.context.obj({
-        S: 'JavaScript',
-        JS: PDFString.of('app.alert("test")'),
-      }));
-    });
-  });
-
-  await test('indirect automatic actions remain rejected', async () => {
-    await assertRejected(document => {
-      const action = document.context.register(document.context.obj({
-        S: 'JavaScript',
-        JS: PDFString.of('app.alert("test")'),
-      }));
-      document.catalog.set(PDFName.of('OpenAction'), action);
-    });
-  });
-
-  await test('a GoTo action dictionary remains rejected', async () => {
-    await assertRejected(document => {
-      document.catalog.set(PDFName.of('OpenAction'), document.context.obj({
-        S: 'GoTo',
-        D: fitDestination(document),
-      }));
-    });
-  });
-
-  await test('empty and incomplete OpenAction arrays remain rejected', async () => {
-    for (const incomplete of [false, true]) {
-      await assertRejected(document => {
-        const destination = document.context.obj(incomplete ? [document.getPages()[0].ref] : []);
-        document.catalog.set(PDFName.of('OpenAction'), destination);
-      });
-    }
-  });
-
-  await test('a Fit destination cannot reference an ordinary dictionary', async () => {
-    await assertRejected(document => {
-      const dictionary = document.context.register(document.context.obj({ Type: 'Example' }));
-      document.catalog.set(PDFName.of('OpenAction'), document.context.obj([dictionary, 'Fit']));
-    });
-  });
-
-  await test('a Fit destination cannot reference a dangling object', async () => {
-    await assertRejected(document => {
-      document.catalog.set(PDFName.of('OpenAction'), document.context.obj([PDFRef.of(99999), 'Fit']));
-    });
-  });
-
-  await test('a page outside the document page tree remains rejected', async () => {
-    await assertRejected(document => {
-      const removed = document.getPages()[3].ref;
-      document.removePage(3);
-      document.catalog.set(PDFName.of('OpenAction'), document.context.obj([removed, 'Fit']));
-    });
-  });
-
-  await test('page numbers and page dictionaries cannot replace a page reference', async () => {
-    for (const directDictionary of [false, true]) {
-      await assertRejected(document => {
-        const page = directDictionary ? document.getPages()[0].node : 0;
-        document.catalog.set(PDFName.of('OpenAction'), document.context.obj([page, 'Fit']));
-      });
-    }
-  });
-
-  await test('Fit destinations cannot contain extra arguments or action dictionaries', async () => {
-    for (const hiddenAction of [false, true]) {
-      await assertRejected(document => {
-        const destination = fitDestination(document);
-        destination.push(hiddenAction ? document.context.obj({ S: 'GoTo' }) : PDFName.of('Fit'));
-        document.catalog.set(PDFName.of('OpenAction'), destination);
-      });
-    }
-  });
-
-  await test('other destination modes and named destinations remain rejected', async () => {
-    for (const mode of ['FitH', 'XYZ', 'named']) {
-      await assertRejected(document => {
-        const destination = mode === 'named'
-          ? PDFString.of('chapter-one')
-          : document.context.obj([document.getPages()[0].ref, mode]);
-        document.catalog.set(PDFName.of('OpenAction'), destination);
-      });
-    }
-  });
-
-  await test('OpenAction outside the catalog remains rejected', async () => {
-    await assertRejected(document => {
-      document.getPages()[0].node.set(PDFName.of('OpenAction'), fitDestination(document));
-    });
-  });
-
-  await test('a permitted catalog destination does not allow JavaScript elsewhere', async () => {
-    await assertRejected(document => {
-      document.catalog.set(PDFName.of('OpenAction'), fitDestination(document));
-      document.context.register(document.context.obj({ JS: PDFString.of('app.alert("test")') }));
-    });
-  });
-
-  await test('AcroForm and additional automatic actions remain rejected', async () => {
-    for (const key of ['AcroForm', 'AA']) {
-      await assertRejected(document => {
-        document.catalog.set(PDFName.of('OpenAction'), fitDestination(document));
-        document.catalog.set(PDFName.of(key), document.context.obj({}));
-      });
-    }
-  });
-
-  await test('PDF file type, empty input and size limits remain enforced', async () => {
-    const valid = await pdf();
-    for (const invalid of [file(valid, 'laudo.txt'), file(valid, 'laudo.pdf', 'text/plain'), file(new Uint8Array())]) {
-      await assert.rejects(readMuralPdf(invalid), RequestError);
-    }
-    await assert.rejects(readMuralPdf(file(new Uint8Array(MURAL_FILE_LIMIT + 1))), error => error instanceof RequestError && error.status === 413);
-  });
-
-  console.log(JSON.stringify({ passed: results.filter(result => result.passed).length, total: results.length }));
-  if (results.some(result => !result.passed)) process.exitCode = 1;
-})().catch(error => {
-  console.error(error);
-  process.exitCode = 1;
+const tests=[];
+function test(name,run){tests.push({name,run});}
+test('ordinary four-page PDF preserves original bytes and hash',async()=>accepted(await make()));
+test('direct catalog Fit to a real page preserves bytes and hash',async()=>accepted(await make(doc=>open(doc,fit(doc)))));
+test('indirect catalog Fit to a real page preserves bytes and hash',async()=>accepted(await make(doc=>open(doc,doc.context.register(fit(doc,doc.getPages()[3].ref))))));
+test('JavaScript automatic action is rejected',async()=>rejected(await make(doc=>open(doc,doc.context.obj({S:'JavaScript',JS:PDFString.of('void(0)')}))),true));
+test('GoTo action dictionary remains rejected',async()=>rejected(await make(doc=>open(doc,doc.context.obj({S:'GoTo',D:fit(doc)}))),true));
+test('malformed arrays and non-array destinations are rejected',async()=>{
+ for(const value of [[],[N('Fit')],[PDFNumber.of(0),N('Fit')],PDFString.of('destination')])
+  await rejected(await make(doc=>open(doc,doc.context.obj(value))),true);
 });
+test('dangling page reference is rejected',async()=>rejected(await make(doc=>open(doc,fit(doc,PDFRef.of(99999)))),true));
+test('removed page is rejected even if its object survives',async()=>rejected(await make(doc=>{
+ const page=doc.getPages()[0].ref;
+ doc.removePage(0);
+ doc.addPage();
+ open(doc,fit(doc,page));
+}),true));
+test('foreign document page is rejected',async()=>{
+ const other=await PDFDocument.create();
+ // Allocate an object number outside the four-page fixture, avoiding numeric ref collisions.
+ for(let n=0;n<20;n++)other.addPage();
+ await rejected(await make(doc=>open(doc,fit(doc,other.getPages()[19].ref))),true);
+});
+test('extra arguments and actions inside the array are rejected',async()=>{
+ await rejected(await make(doc=>open(doc,doc.context.obj([doc.getPages()[0].ref,N('Fit'),0]))),true);
+ await rejected(await make(doc=>open(doc,fit(doc,doc.getPages()[0].ref,doc.context.obj({S:'JavaScript',JS:PDFString.of('void(0)')})))),true);
+});
+test('FitH and XYZ are rejected',async()=>{
+ for(const mode of ['FitH','XYZ'])await rejected(await make(doc=>open(doc,fit(doc,doc.getPages()[0].ref,N(mode)))),true);
+});
+test('OpenAction outside the catalog is rejected for direct and indirect arrays',async()=>{
+ for(const indirect of [false,true])await rejected(await make(doc=>{
+  const value=fit(doc);
+  doc.getPages()[0].node.set(N('OpenAction'),indirect?doc.context.register(value):value);
+ }),true);
+});
+test('unreferenced JavaScript is still inspected',async()=>rejected(await make(doc=>{
+ doc.context.register(doc.context.obj({S:'JavaScript',JS:PDFString.of('void(0)')}));
+})));
+test('AcroForm and AA remain rejected',async()=>{
+ for(const key of ['AcroForm','AA'])await rejected(await make(doc=>doc.catalog.set(N(key),doc.context.obj({}))));
+});
+test('MIME and extension validation remain intact',async()=>{
+ const bytes=await make();
+ for(const [name,type] of [['fixture.pdf','image/png'],['fixture.txt','application/pdf']])
+  await assert.rejects(readMuralPdf(new File([bytes],name,{type})),error=>error instanceof RequestError&&error.status===415);
+ await accepted(await make());
+ const result=await readMuralPdf(new File([bytes],'fixture.PDF'));
+ assert.equal(result.sha256,hash(bytes));
+});
+test('empty oversized and missing files remain rejected',async()=>{
+ for(const value of [null,'text',new File([],'empty.pdf'),new File([new Uint8Array(MURAL_FILE_LIMIT+1)],'large.pdf')])
+  await assert.rejects(readMuralPdf(value),error=>error instanceof RequestError&&error.status===413);
+});
+test('invalid PDF signature and malformed body remain rejected',async()=>{
+ for(const bytes of [new TextEncoder().encode('invalid'),new TextEncoder().encode('%PDF-invalid')])
+  await rejected(bytes);
+});
+test('page limits and indirect mode names remain rejected',async()=>{
+ const doc=await PDFDocument.create();
+ for(let n=0;n<81;n++)doc.addPage();
+ await rejected(await doc.save());
+ await rejected(await make(doc=>open(doc,fit(doc,doc.getPages()[0].ref,doc.context.register(N('Fit'))))),true);
+});
+// Preserve the public PR12 regression matrix alongside the production-only cases.
+test('public regression: direct Fit also accepts the last page',async()=>accepted(await make(doc=>open(doc,fit(doc,doc.getPages()[3].ref)))));
+test('public regression: indirect JavaScript automatic actions remain rejected',async()=>rejected(await make(doc=>open(doc,doc.context.register(doc.context.obj({S:'JavaScript',JS:PDFString.of('void(0)')})))),true));
+test('public regression: incomplete arrays and real non-page objects remain rejected',async()=>{
+ await rejected(await make(doc=>open(doc,doc.context.obj([doc.getPages()[0].ref]))),true);
+ await rejected(await make(doc=>open(doc,fit(doc,doc.context.register(doc.context.obj({Type:'Example'}))))),true);
+});
+test('public regression: a direct page dictionary cannot replace its reference',async()=>rejected(await make(doc=>open(doc,fit(doc,doc.getPages()[0].node))),true));
+test('public regression: trailing arguments cannot hide an action',async()=>{
+ for(const action of [N('Fit'),null])await rejected(await make(doc=>open(doc,doc.context.obj([doc.getPages()[0].ref,N('Fit'),action||doc.context.obj({S:'GoTo'})]))),true);
+});
+test('public regression: permitted Fit cannot bypass unrelated JavaScript checks',async()=>rejected(await make(doc=>{
+ open(doc,fit(doc));
+ doc.context.register(doc.context.obj({JS:PDFString.of('void(0)')}));
+})));
+test('public regression: permitted Fit cannot bypass AcroForm or additional actions',async()=>{
+ for(const key of ['AcroForm','AA'])await rejected(await make(doc=>{
+  open(doc,fit(doc));
+  doc.catalog.set(N(key),doc.context.obj({}));
+ }));
+});
+test('public regression: compressed object streams preserve safe PDF bytes',async()=>{
+ for(const destination of [false,true]){
+  const doc=await PDFDocument.create();
+  for(let n=0;n<4;n++)doc.addPage();
+  if(destination)open(doc,fit(doc));
+  await accepted(await doc.save());
+ }
+});
+
+(async()=>{
+ for(const {name,run} of tests){await run();console.log('PASS',name);}
+ console.log(JSON.stringify({passed:tests.length,total:tests.length}));
+})().catch(error=>{console.error(error);process.exitCode=1;});
