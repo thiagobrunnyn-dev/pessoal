@@ -1,7 +1,7 @@
 // Real TypeScript, real migrations, isolated in-memory SQLite and a synthetic bucket.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const {DatabaseSync}=require('node:sqlite'),{randomUUID}=require('node:crypto'),zlib=require('node:zlib');
-const root=path.resolve(__dirname,'..'),OWNER='CONFIGURE_VERIFIED_SITE_OWNER_ID',OTHER='synthetic-other-owner';
+const root=path.resolve(__dirname,'..'),OWNER=require('./owner-fixture-harness.cjs').ownerId,OTHER='synthetic-other-owner';
 const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
 for(const file of fs.readdirSync('drizzle').filter(x=>/^\d{4}.*\.sql$/.test(x)).sort())sqlite.exec(fs.readFileSync('drizzle/'+file,'utf8'));
 const ownerActor={userId:OWNER,email:'owner@example.test',displayName:'Owner QA',fullName:'Owner QA'},managerActor={userId:'manager-qa',email:'gerente@example.invalid',displayName:'Manager QA',fullName:'Manager QA'},regionalActor={userId:'regional-qa',email:'manutencao@example.invalid',displayName:'Regional QA',fullName:'Regional QA'};

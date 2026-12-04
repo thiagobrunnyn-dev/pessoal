@@ -1,11 +1,13 @@
 'use client';
 /* eslint-disable @next/next/no-html-link-for-pages -- Native links preserve the tested full-page navigation used throughout this Site. */
 
-import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
+import {useCallback, useEffect, useId, useRef, useState, type FormEvent} from 'react';
 import {ArrowLeft, ArrowRight, BedDouble, Building2, CalendarDays, Check, DoorOpen, House, Pencil, Plus, RefreshCw, Search, Users, X} from 'lucide-react';
 import {occupancyCapacityStatus} from '../lib/occupancy';
 import type {OccupancyDetail, OccupancyMetrics, OccupancyPropertySummary, OccupancyStay} from '../lib/occupancy';
 import {makeOccupancyDraft, occupancyDate, occupancyDraftIssue, occupancyError, occupancyPayload, occupancyPropertyUrl, occupancySlots, occupancyText, occupancyTotals, type OccupancyDraft, type OccupancyEntry} from './occupancy-model';
+import GuestAvatar from './components/occupancy-guest-avatar';
+import {RoomPhotoEditor,RoomPhotoThumbnail} from './components/occupancy-room-photo';
 import './occupancy.css';
 import './occupancy.dark.css';
 import dynamic from 'next/dynamic';
@@ -16,7 +18,7 @@ import OccupancyGuestForm from './components/occupancy-guest-form';
 type Catalog = {properties: OccupancyPropertySummary[]; today: string};
 type SaveResult = {id: string; event_id: string; revision: number; alreadySaved: boolean};
 const number = (value: number) => value.toLocaleString('pt-BR', {maximumFractionDigits: 1});
-const ACTION_TITLES = {room_create: 'Cadastrar quarto', room_update: 'Editar quarto', check_in: 'Adicionar hóspede', check_out: 'Registrar check-out real', plan_checkout: 'Salvar previsão de check-out'};
+const ACTION_TITLES = {room_create: 'Cadastrar quarto', room_update: 'Editar quarto', check_in: 'Adicionar hóspede', edit_check_in:'Salvar data de check-in', check_out: 'Registrar check-out real', plan_checkout: 'Salvar previsão de check-out'};
 
 async function occupancyGet<T>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(url, {cache: 'no-store', credentials: 'same-origin', signal});
@@ -72,7 +74,7 @@ export default function Occupancy({displayName, accessTitle, regional = false, i
         <div><div className="eyebrow">ALOJAMENTOS E REPÚBLICAS</div><h1>Ocupação dos alojamentos</h1><p>Pessoas, quartos e vagas vinculados aos imóveis da Mobiliza.</p></div>
         <div className="occ-tools"><a className="button secondary" href="/hospedes"><Users size={18} aria-hidden="true"/>Cadastro de hóspedes</a><button type="button" className="button secondary" disabled={!catalog||editing} onClick={()=>setImportOpen(true)}>Importar lista de hóspedes</button></div>
       </section>
-      {guestIntent&&<p className="occ-info">{propertyId?'Escolha o quarto e toque em Adicionar hóspede. Você poderá escolher uma pessoa existente ou cadastrar uma nova.':'Para cadastrar um hóspede, escolha primeiro o imóvel. Depois, selecione o quarto e a vaga.'}</p>}
+      {guestIntent&&<p className="occ-info">{propertyId?'Escolha o quarto e toque em Adicionar hóspede. Você poderá escolher um hóspede cadastrado ou cadastrar um novo.':'Para cadastrar um hóspede, escolha primeiro o imóvel. Depois, selecione o quarto e a vaga.'}</p>}
       {regional && <p className="clean-access-note">Imóveis e pessoas do Pará · PA.</p>}{importOpen&&catalog&&<OccupancyImport properties={catalog.properties} onClose={()=>setImportOpen(false)} onSaved={()=>void load()}/>}
 
       {!propertyId && <>
@@ -108,7 +110,23 @@ export default function Occupancy({displayName, accessTitle, regional = false, i
   </>;
 }
 
-function OccupancySummary({metrics}: {metrics: OccupancyMetrics}) {
+function OccupancySummary({metrics, propertyView=false}: {metrics: OccupancyMetrics; propertyView?: boolean}) {
+  if (propertyView) {
+    const occupied = number(metrics.occupied_count);
+    const capacity = metrics.capacity_total;
+    const available = metrics.available_count;
+    const rate = metrics.occupancy_rate;
+    const occupancyLabel = capacity === null
+      ? occupied + (metrics.occupied_count === 1 ? ' vaga ocupada' : ' vagas ocupadas')
+      : occupied + ' de ' + number(capacity) + ' vagas ocupadas';
+    return <div className="occ-summary occ-summary--property">
+      <div className="occ-stat occ-stat--occupancy">
+        <Users size={19} aria-hidden="true"/>
+        <strong>{occupancyLabel}</strong>
+        <span>{available === null ? 'Vagas livres a confirmar' : number(available) + (available === 1 ? ' vaga livre' : ' vagas livres')}{rate === null ? '' : ' · ' + number(rate) + '% de ocupação'}</span>
+      </div>
+    </div>;
+  }
   const cards = [
     {label: 'Vagas confirmadas', value: metrics.capacity_total === null ? 'A confirmar' : number(metrics.capacity_total), icon: BedDouble},
     {label: 'Ocupações registradas', value: number(metrics.occupied_count), icon: Users},
@@ -156,7 +174,7 @@ function OccupancyPropertyPanel({propertyId, onChanged, onEditing, embedded=fals
   async function saved(result: SaveResult) {
     const action = entry?.action;
     setEntry(null); restoreFocus();
-    setNotice(result.alreadySaved ? 'Registro já confirmado. A consulta foi atualizada.' : action === 'check_in' ? 'Entrada registrada.' : action === 'check_out' ? 'Saída registrada. A vaga foi liberada.' : action === 'plan_checkout' ? 'Previsão atualizada. A vaga continua ocupada até registrar a saída real.' : 'Quarto salvo.');
+    setNotice(result.alreadySaved ? 'Registro já confirmado. A consulta foi atualizada.' : action === 'check_in' ? 'Entrada registrada.' : action === 'edit_check_in' ? 'Data do check-in atualizada. A vaga continua ocupada.' : action === 'check_out' ? 'Saída registrada. A vaga foi liberada.' : action === 'plan_checkout' ? 'Previsão atualizada. A vaga continua ocupada até registrar a saída real.' : 'Quarto salvo.');
     await Promise.all([load(), onChanged()]);
   }
   if (!data) return <section className="occ-detail occ-panel" aria-busy={loading}>{loading ? <p className="occ-state" role="status">Carregando quartos e pessoas…</p> : <div className="occ-empty"><Building2 size={28} aria-hidden="true"/><h2>Consulta indisponível</h2><p role="alert">{error}</p><button type="button" className="button secondary" onClick={() => void load()}>Tentar novamente</button></div>}</section>;
@@ -176,7 +194,7 @@ function OccupancyPropertyPanel({propertyId, onChanged, onEditing, embedded=fals
       <p className="occ-address">{data.property.address || 'Endereço não informado'}</p><p className="occ-location">{[data.property.state_code, data.property.worksite_name].filter(Boolean).join(' · ') || 'Região não informada'}</p>
       </>}
       {data.property.archived_at && <p className="occ-info">Imóvel arquivado. Quartos e estadias estão disponíveis para consulta.</p>}
-      <OccupancySummary metrics={data.property}/>
+      <OccupancySummary metrics={data.property} propertyView/>
       {occupancyCapacityStatus(data.property) === 'full' && <p className="occ-full-note" role="status">100% de ocupação · todas as vagas confirmadas estão ocupadas.</p>}
       {occupancyCapacityStatus(data.property) === 'over' && <p className="occ-error" role="alert">Ocupação acima da capacidade informada. Confira os quartos e as hospedagens antes de uma nova entrada.</p>}
       {data.property.capacity_total === null && <p className="occ-help">Capacidade a confirmar. Cadastre os quartos e confirme a quantidade de vagas de cada um para calcular o total.</p>}
@@ -195,12 +213,16 @@ function OccupancyPropertyPanel({propertyId, onChanged, onEditing, embedded=fals
           const free = occupancySlots(room, data.stays);
           const incomplete = new Set(residents.map(stay => stay.slot_number)).size !== room.occupied_count;
           return <article className="occ-room-card" key={room.id}>
-            <div className="occ-room-heading"><div><span className="occ-room-icon"><BedDouble size={22} aria-hidden="true"/></span><h3>{room.name}</h3></div><button type="button" className="button icon-edit" disabled={disabled || room.scope_changed} title={'Editar ' + room.name} aria-label={'Editar ' + room.name} onClick={event => open({action: 'room_update', room}, event.currentTarget)}><Pencil size={16} aria-hidden="true"/></button></div>
+            <div className="occ-room-heading"><div><RoomPhotoThumbnail key={room.photo_asset_id||room.id} room={room}/><h3>{room.name}</h3></div><button type="button" className="button icon-edit" disabled={disabled || room.scope_changed} title={'Editar ' + room.name} aria-label={'Editar ' + room.name} onClick={event => open({action: 'room_update', room}, event.currentTarget)}><Pencil size={16} aria-hidden="true"/></button></div>
+            <RoomPhotoEditor room={room} disabled={disabled||room.scope_changed} onSaved={asset=>{
+              setData(previous=>previous?.property.id===room.property_id?{...previous,rooms:previous.rooms.map(item=>item.id===room.id?{...item,photo_asset_id:asset}:item)}:previous);
+              setNotice('Foto do quarto atualizada.');
+            }}/>
             <div className="occ-room-status"><span>{known ? room.occupied_count + ' de ' + room.capacity + ' vagas ocupadas' : 'Capacidade a confirmar'}</span>{known && <span className={'occ-vacancy ' + (room.available_count === 0 ? 'occ-vacancy-full' : '')}>{room.available_count !== null && room.available_count < 0 ? 'Acima da capacidade' : room.available_count + ' livre(s)'}</span>}</div>
             {known && room.capacity! > 0 && <div className="occ-capacity-track" aria-hidden="true"><span style={{width: Math.min(100, room.occupied_count / room.capacity! * 100) + '%'}}/></div>}
             {shown.length ? <ul className="occ-residents">{shown.map(stay => <li key={stay.id}>
-              <div className="occ-slot">Vaga {stay.slot_number}</div><div className="occ-person"><strong>{stay.person_name}</strong>{stay.person_name_pending&&<small>Nome a conferir no cadastro</small>}<span>{stay.person_title || 'Função não informada'}</span><div className="occ-stay-meta"><span>{stay.shift || 'Turno não informado'}</span><span>Check-in {occupancyDate(stay.entry_on)}</span><span>Check-out previsto: {stay.planned_exit_on ? occupancyDate(stay.planned_exit_on) : 'não informado'}</span>{stay.planned_exit_on && stay.planned_exit_on < data.today && <span className="occ-overdue">Previsão vencida · saída real pendente</span>}{stay.entry_on===null&&<span>Levantamento registrado em {new Date(stay.recorded_at).toLocaleDateString('pt-BR',{timeZone:'America/Belem'})}</span>}</div><small>{stay.assignment_unavailable ? 'Empresa/centro de custo fora deste acesso' : !stay.assignment_captured_at ? 'Vínculo da empresa não registrado nesta hospedagem' : [stay.client_name || 'Empresa não informada', stay.cost_center_name].filter(Boolean).join(' · ')}</small></div>
-              <div className="occ-stay-actions"><button type="button" className="occ-checkout" disabled={disabled || stay.scope_changed} onClick={event => open({action: 'plan_checkout', stay}, event.currentTarget)}><CalendarDays size={16} aria-hidden="true"/>Prever saída</button><button type="button" className="occ-checkout" disabled={disabled || stay.scope_changed} onClick={event => open({action: 'check_out', stay}, event.currentTarget)} aria-label={'Registrar saída de ' + stay.person_name}><DoorOpen size={16} aria-hidden="true"/>Check-out real</button></div>
+              <div className="occ-slot">Vaga {stay.slot_number}</div><div className="occ-person"><div className="occ-person-identity"><GuestAvatar key={stay.person_photo_asset_id || stay.person_profile_id} name={stay.person_name} assetId={stay.person_photo_asset_id}/><strong>{stay.person_name}</strong></div>{stay.person_name_pending&&<small>Nome a conferir no cadastro</small>}<span>{stay.person_title || 'Função não informada'}</span><div className="occ-stay-meta"><span>{stay.shift || 'Turno não informado'}</span><span>Check-in {occupancyDate(stay.entry_on)}</span><span>Check-out previsto: {stay.planned_exit_on ? occupancyDate(stay.planned_exit_on) : 'não informado'}</span>{stay.planned_exit_on && stay.planned_exit_on < data.today && <span className="occ-overdue">Previsão vencida · saída real pendente</span>}{stay.entry_on===null&&<span>Levantamento registrado em {new Date(stay.recorded_at).toLocaleDateString('pt-BR',{timeZone:'America/Belem'})}</span>}</div><small>{stay.assignment_unavailable ? 'Empresa/centro de custo fora deste acesso' : !stay.assignment_captured_at ? 'Vínculo da empresa não registrado nesta hospedagem' : [stay.client_name || 'Empresa não informada', stay.cost_center_name].filter(Boolean).join(' · ')}</small></div>
+              <div className="occ-stay-actions"><button type="button" className="occ-checkout" disabled={disabled || stay.scope_changed} onClick={event=>open({action:'edit_check_in',stay},event.currentTarget)}><Pencil size={16} aria-hidden="true"/>Editar check-in</button><button type="button" className="occ-checkout" disabled={disabled || stay.scope_changed} onClick={event => open({action: 'plan_checkout', stay}, event.currentTarget)}><CalendarDays size={16} aria-hidden="true"/>Prever saída</button><button type="button" className="occ-checkout" disabled={disabled || stay.scope_changed} onClick={event => open({action: 'check_out', stay}, event.currentTarget)} aria-label={'Registrar saída de ' + stay.person_name}><DoorOpen size={16} aria-hidden="true"/>Check-out real</button></div>
             </li>)}</ul> : <p className="occ-room-empty">{incomplete ? 'Lista de pessoas incompleta nesta consulta.' : known && room.capacity === 0 ? 'Sem vagas operacionais.' : 'Nenhuma ocupação registrada.'}</p>}
             {incomplete && shown.length > 0 && <p className="occ-help">A lista de pessoas deste quarto está incompleta nesta consulta.</p>}
             {shift && shown.length < residents.length && <p className="occ-help">Mostrando {shown.length} de {residents.length} pessoa(s) deste quarto.</p>}
@@ -281,6 +303,50 @@ function OccupancyEditor({entry, data: initialData, onClose, onSaved}: {entry: O
       }
     } finally { saving.current = false; if (alive.current && !controller.signal.aborted) setBusy(false); }
   }
+  const calendarId = useId();
+  const [dateOpen, setDateOpen] = useState(false);
+  const [month, setMonth] = useState(data.today.slice(0,7));
+  const dateTrigger = useRef<HTMLButtonElement | null>(null);
+  const year = Number(month.slice(0,4)), monthIndex = Number(month.slice(5,7)) - 1;
+  const monthStart = new Date(Date.UTC(year, monthIndex, 1));
+  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const monthLabel = new Intl.DateTimeFormat('pt-BR', { timeZone:'UTC', month:'long', year:'numeric' }).format(monthStart);
+  const moveMonth = (delta: number) => {
+    const next = new Date(Date.UTC(year, monthIndex + delta, 1)).toISOString().slice(0,7);
+    if (next <= data.today.slice(0,7)) setMonth(next);
+  };
+  const pickEntryDate = (date: string) => {
+    if (draft.entryUnknown || date > data.today) return;
+    change('entryOn',date);
+    setDateOpen(false);
+    dateTrigger.current?.focus();
+  };
+  const entryCalendar = <div className="field">
+              <span id={calendarId+'-label'}>Data do check-in</span>
+              <button ref={dateTrigger} type="button" className="button secondary occ-date-trigger" disabled={draft.entryUnknown}
+                aria-expanded={dateOpen} aria-controls={dateOpen?calendarId:undefined} aria-labelledby={calendarId+'-label '+calendarId+'-value'}
+                onClick={()=>{if(!dateOpen)setMonth((draft.entryOn||data.today).slice(0,7));setDateOpen(!dateOpen);}}>
+                <CalendarDays size={19} aria-hidden="true"/><span id={calendarId+'-value'}>{draft.entryUnknown?'Data desconhecida':draft.entryOn?occupancyDate(draft.entryOn):'Escolher data'}</span>
+              </button>
+              {dateOpen && !draft.entryUnknown && <div id={calendarId} className="occ-date-calendar" role="group" aria-label="Calendário de check-in">
+                <div className="occ-date-nav">
+                  <button type="button" className="button secondary" aria-label="Mês anterior" onClick={()=>moveMonth(-1)}><ArrowLeft size={17} aria-hidden="true"/></button>
+                  <strong aria-live="polite">{monthLabel}</strong>
+                  <button type="button" className="button secondary" aria-label="Próximo mês" disabled={month>=data.today.slice(0,7)} onClick={()=>moveMonth(1)}><ArrowRight size={17} aria-hidden="true"/></button>
+                </div>
+                <div className="occ-date-grid">
+                  {['D','S','T','Q','Q','S','S'].map((day,i)=><span key={'weekday-'+i} aria-hidden="true">{day}</span>)}
+                  {Array.from({length:monthStart.getUTCDay()},(_,i)=><span key={'gap-'+i} aria-hidden="true"/>)}
+                  {Array.from({length:daysInMonth},(_,i)=>{
+                    const day=i+1, date=month+'-'+String(day).padStart(2,'0');
+                    return <button className="occ-date-day" key={date} type="button" aria-label={occupancyDate(date)}
+                      aria-current={date===data.today?'date':undefined} aria-pressed={date===draft.entryOn}
+                      disabled={date>data.today} onClick={()=>pickEntryDate(date)}>{day}</button>;
+                  })}
+                </div>
+                <button type="button" className="button secondary occ-date-today" onClick={()=>pickEntryDate(data.today)}>Usar hoje</button>
+              </div>}
+            </div>;
   const selectedPerson = data.people.find(person => person.id === draft.personId);
   const slots = entry.action === 'check_in' ? occupancySlots(entry.room, data.stays) : [];
   return <dialog ref={dialog} className="occ-editor" aria-labelledby="occ-editor-title" onCancel={event => { event.preventDefault(); close(); }}>
@@ -296,22 +362,30 @@ function OccupancyEditor({entry, data: initialData, onClose, onSaved}: {entry: O
         </>}
         {entry.action === 'check_in' && <>
           <div className="occ-form-context"><BedDouble size={21} aria-hidden="true"/><div><strong>{entry.room.name}</strong><span>{slots.length} vaga(s) livre(s) · capacidade confirmada de {entry.room.capacity}</span></div></div>
+          {!newGuest && data.people.length === 0 && <p className="occ-info">Nenhum hóspede ativo cadastrado nesta UF. Use Cadastrar novo hóspede para continuar.</p>}
           {!newGuest && data.people.length > 0 && <>
-            <label className="field"><span>Hóspede / pessoa já cadastrada</span><select required value={draft.personId} onChange={event => change('personId', event.target.value)}><option value="">Selecione uma pessoa ativa</option>{data.people.map(person => <option key={person.id} value={person.id}>{person.display_name}{person.job_title ? ' · ' + person.job_title : ''}</option>)}</select><small>O nome e a função atuais são preservados no registro da entrada.</small></label>
+            <label className="field"><span>Hóspede já cadastrado</span><select required value={draft.personId} onChange={event => change('personId', event.target.value)}><option value="">Selecione um hóspede cadastrado</option>{data.people.map(person => <option key={person.id} value={person.id}>{person.display_name}{person.job_title ? ' · ' + person.job_title : ''}</option>)}</select><small>O nome e a função atuais são preservados no registro da entrada.</small></label>
             {selectedPerson && <p className="occ-selected-person"><strong>{selectedPerson.display_name}</strong><span>{selectedPerson.job_title || 'Função não informada'}</span></p>}
             <label className="field"><span>Vaga no quarto</span><select required value={draft.slot} onChange={event => change('slot', event.target.value)}><option value="">Selecione uma vaga livre</option>{slots.map(slot => <option value={slot} key={slot}>Vaga {slot}</option>)}</select></label>
-            <label className="occ-check"><input type="checkbox" checked={draft.entryUnknown} onChange={e=>change('entryUnknown',e.target.checked)}/><span>A pessoa já está hospedada e a data de entrada não é conhecida.</span></label><div className="occ-form-grid"><label className="field"><span>Data do check-in</span><input type="date" required={!draft.entryUnknown} disabled={draft.entryUnknown} max={data.today} value={draft.entryOn} onChange={event => change('entryOn', event.target.value)}/></label><label className="field"><span>Turno (opcional)</span><input maxLength={80} autoComplete="off" placeholder="Ex.: Turno A" value={draft.shift} onChange={event => change('shift', event.target.value)}/></label></div>
+            <label className="occ-check"><input type="checkbox" checked={draft.entryUnknown} onChange={e=>{change('entryUnknown',e.target.checked);setDateOpen(false);}}/><span>A pessoa já está hospedada e a data de entrada não é conhecida.</span></label>
+            {entryCalendar}
+            <label className="field"><span>Turno (opcional)</span><input maxLength={80} autoComplete="off" placeholder="Ex.: Turno A" value={draft.shift} onChange={event => change('shift', event.target.value)}/></label>
           </>}
-          {!newGuest && data.people.length > 0 && <><label className="field"><span>Check-out previsto (opcional)</span><input type="date" min={data.today} value={draft.plannedExitOn} onChange={event => change('plannedExitOn', event.target.value)}/><small>A previsão não libera a vaga. Registre o check-out real quando a pessoa sair.</small></label><p className="occ-help">A empresa e o centro de custo do cadastro da pessoa serão preservados nesta hospedagem ao confirmar a entrada.</p></>}
+          {!newGuest && data.people.length > 0 && <><div className="field"><label className="occ-optional-date"><span>Check-out previsto (opcional)</span><input type="date" min={data.today} value={draft.plannedExitOn} onChange={event => change('plannedExitOn', event.target.value)}/></label><button type="button" className="button secondary occ-clear-date" disabled={!draft.plannedExitOn} onClick={()=>change('plannedExitOn','')}>Limpar data</button><small>Sem data, o hóspede fica sem previsão de saída.</small></div><p className="occ-help">A empresa e o centro de custo do cadastro da pessoa serão preservados nesta hospedagem ao confirmar a entrada.</p></>}
           {newGuest ? <OccupancyGuestForm propertyId={data.property.id} propertyRevision={data.property.revision} roomId={entry.room.id} onBusy={setGuestBusy} onCancel={()=>setNewGuest(false)} onSaved={person=>{setExtraPeople(p=>[...p.filter(x=>x.id!==person.id),person]);change('personId',person.id);setNewGuest(false);}}/> : <button type="button" className="button secondary" onClick={()=>{dirty.current=true;setNewGuest(true);}}>Cadastrar novo hóspede</button>}
         </>}
-        {entry.action === 'plan_checkout' && <><div className="occ-form-context"><CalendarDays size={22}/><div><strong>{entry.stay.person_name}</strong><span>{entry.stay.room_name} · vaga {entry.stay.slot_number}</span></div></div><label className="field"><span>Check-out previsto</span><input type="date" min={data.today} value={draft.plannedExitOn} onChange={event => change('plannedExitOn', event.target.value)}/><small>Deixe em branco para retirar a previsão. A vaga continua ocupada até registrar o check-out real.</small></label></>}
+        {entry.action === 'edit_check_in' && <>
+          <div className="occ-form-context"><CalendarDays size={22} aria-hidden="true"/><div><strong>{entry.stay.person_name}</strong><span>{entry.stay.room_name} · vaga {entry.stay.slot_number}</span></div></div>
+          <p className="occ-help">Corrija apenas a data de entrada. O quarto, a vaga e a previsão de saída não mudam.</p>
+          {entryCalendar}
+        </>}
+        {entry.action === 'plan_checkout' && <><div className="occ-form-context"><CalendarDays size={22}/><div><strong>{entry.stay.person_name}</strong><span>{entry.stay.room_name} · vaga {entry.stay.slot_number}</span></div></div><div className="field"><label className="occ-optional-date"><span>Check-out previsto</span><input type="date" min={data.today} value={draft.plannedExitOn} onChange={event => change('plannedExitOn', event.target.value)}/></label><button type="button" className="button secondary occ-clear-date" disabled={!draft.plannedExitOn} onClick={()=>change('plannedExitOn','')}>Limpar data</button><small>Para remover uma previsão existente, toque em Limpar data, confira e salve. A vaga só é liberada com o check-out real.</small></div></>}
         {entry.action === 'check_out' && <>
           <div className="occ-form-context"><DoorOpen size={22} aria-hidden="true"/><div><strong>{entry.stay.person_name}</strong><span>{entry.stay.person_title || 'Função não informada'}</span><span>{entry.stay.room_name} · vaga {entry.stay.slot_number}</span></div></div>
           <p className="occ-help">Entrada registrada em {occupancyDate(entry.stay.entry_on)}. A saída libera a vaga e preserva a estadia no histórico.</p>
           <label className="field"><span>Data do check-out real</span><input type="date" required min={entry.stay.entry_on||undefined} max={data.today} value={draft.exitOn} onChange={event => change('exitOn', event.target.value)}/></label>
         </>}
-        {(entry.action !== 'check_in' || data.people.length > 0 && !newGuest) && <label className="occ-check occ-final-check"><input type="checkbox" checked={draft.confirmed} onChange={event => change('confirmed', event.target.checked)}/><span>{entry.action === 'plan_checkout' ? 'Conferi a pessoa e a previsão. Esta ação não registra uma saída real.' : entry.action === 'check_out' ? 'Conferi a pessoa, a vaga e a data de saída.' : entry.action === 'check_in' ? draft.entryUnknown?'Confirmo que a pessoa está hospedada nesta vaga; a data da chegada não foi informada.':'Conferi a pessoa, a vaga e a data de entrada.' : 'Conferi os dados deste quarto.'}</span></label>}
+        {(entry.action !== 'check_in' || data.people.length > 0 && !newGuest) && <label className="occ-check occ-final-check"><input type="checkbox" checked={draft.confirmed} onChange={event => change('confirmed', event.target.checked)}/><span>{entry.action === 'plan_checkout' ? 'Conferi a pessoa e a previsão. Esta ação não registra uma saída real.' : entry.action === 'check_out' ? 'Conferi a pessoa, a vaga e a data de saída.' : entry.action === 'edit_check_in' ? 'Conferi a nova data de entrada deste hóspede.' : entry.action === 'check_in' ? draft.entryUnknown?'Confirmo que a pessoa está hospedada nesta vaga; a data da chegada não foi informada.':'Conferi a pessoa, a vaga e a data de entrada.' : 'Conferi os dados deste quarto.'}</span></label>}
       </fieldset>
       {error && <div className="occ-error" role="alert"><p>{error}</p>{uncertain ? <p>O envio ainda não foi confirmado. Seus dados foram mantidos. Tente novamente para conferir o mesmo registro, sem duplicar.</p> : <p>Os dados do formulário foram mantidos.</p>}{conflict && <p>Os dados podem ter mudado em outra sessão. Feche e atualize a consulta antes de enviar uma nova alteração.</p>}</div>}
       <div className="occ-form-actions"><button type="button" className="button secondary" disabled={busy||guestBusy} onClick={close}>{uncertain || conflict ? 'Fechar e atualizar' : 'Cancelar'}</button><button type="submit" className="button" disabled={busy || guestBusy || newGuest || entry.action === 'check_in' && !data.people.length}>{busy ? 'Salvando…' : uncertain ? 'Tentar novamente' : ACTION_TITLES[entry.action]}</button></div>

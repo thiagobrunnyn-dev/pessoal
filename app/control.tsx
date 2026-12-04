@@ -1,4 +1,8 @@
 'use client';
+import {nearbyProperties,validPoint,type Point} from '../lib/property-proximity';
+import './property-proximity.css';
+import {matchesPropertyList} from '../lib/property-list-search';
+import './property-list-search.css';
 import PropertyCapacitySummary from './components/property-capacity-summary';
 import {PropertyTextInput,PropertyTextArea} from './components/property-text';
 import './equipment-public.css';
@@ -38,6 +42,32 @@ export default function Control({equipmentId,displayName,accessTitle='Sócio-adm
  const propertiesView=view==='properties'&&!equipmentId;
  useEffect(()=>{if(!propertiesView&&!equipmentId&&window.location.hash==='#imoveis')window.location.replace('/imoveis');},[propertiesView,equipmentId]);
  const [data,setData]=useState<Row|null>(initialData),[error,setError]=useState(''),[loading,setLoading]=useState(!initialData),[modal,setModal]=useState(''),[busy,setBusy]=useState(false),[formError,setFormError]=useState(''),[notice,setNotice]=useState(''),[search,setSearch]=useState(''),[filter,setFilter]=useState('all'),[stateFilter,setStateFilter]=useState(''),[qr,setQr]=useState(''),[selected,setSelected]=useState<File[]>([]),[afterPhotos,setAfterPhotos]=useState<File[]>([]),[lightbox,setLightbox]=useState('');
+ const [propertySearch,setPropertySearch]=useState('');
+ // Restore only this history entry when returning from the property sheet.
+ useEffect(()=>{
+  if(!propertiesView)return;
+  const saved=window.history.state?.mobilizaPropertyBrowse;
+  if(typeof saved?.query==='string')setPropertySearch(saved.query);
+  if(typeof saved?.state==='string')setStateFilter(saved.state);
+ },[propertiesView]);
+ const rememberPropertyBrowse=()=>{
+  window.history.replaceState({...window.history.state,mobilizaPropertyBrowse:{query:propertySearch,state:stateFilter}},'');
+ };
+ const [nearPoint,setNearPoint]=useState<(Point&{accuracy:number})|null>(null),[nearRadius,setNearRadius]=useState(500),[nearBusy,setNearBusy]=useState(false),[nearError,setNearError]=useState('');
+ const nearGeneration=useRef(0);
+ useEffect(()=>()=>{nearGeneration.current++;},[]);
+ const clearNear=()=>{nearGeneration.current++;setNearPoint(null);setNearBusy(false);setNearError('');};
+ const locateNearby=()=>{
+  const generation=++nearGeneration.current;setNearError('');setNearPoint(null);
+  if(!navigator.geolocation){setNearBusy(false);setNearError('Localização indisponível neste navegador. Use a busca por endereço.');return;}
+  setNearBusy(true);
+  navigator.geolocation.getCurrentPosition(position=>{
+   if(generation!==nearGeneration.current)return;setNearBusy(false);
+   if(!validPoint(position.coords)){setNearError('Não foi possível obter uma posição válida. Tente novamente.');return;}
+   setNearPoint({latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy});
+  },failure=>{if(generation!==nearGeneration.current)return;setNearBusy(false);setNearError(failure.code===1?'Permissão negada. Autorize a localização nas configurações do navegador ou use a busca por endereço.':failure.code===3?'A localização demorou demais. Tente novamente em um local com melhor sinal.':'Não foi possível obter sua localização. Use a busca por endereço ou tente novamente.');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+ };
+ const propertySearchInput=useRef<HTMLInputElement|null>(null);
  const [identificationFile,setIdentificationFile]=useState<File|null>(null),[identificationPreview,setIdentificationPreview]=useState('');
  const [classificationRecord,setClassificationRecord]=useState<Row|null>(null);
  const [checklistResults,setChecklistResults]=useState<ChecklistResult[]>([]);
@@ -60,7 +90,10 @@ export default function Control({equipmentId,displayName,accessTitle='Sócio-adm
  const printValues=labelDraft||(item?makeLabelDraft(item,data?.history):null);
  const editLabel=(key:keyof LabelDraft,value:string)=>setLabelDraft(previous=>updateLabelDraft(previous||makeLabelDraft(item,data?.history),key,value));
  const items:Row[]=data?.items||[],properties:Row[]=data?.properties||[];
- const visibleProperties=properties.filter(p=>!stateFilter||(stateFilter==='__unknown__'?!p.state_code:p.state_code===stateFilter));
+ const textProperties=properties.filter(p=>matchesPropertyList(p,propertySearch,stateFilter));
+ const nearby=nearPoint?nearbyProperties(textProperties,nearPoint,nearRadius):[];
+ const visibleProperties=nearPoint?nearby.map(entry=>entry.row):textProperties;
+ const nearbyDistances=new Map(nearby.map(entry=>[entry.row.id,entry.distance]));
  const propertyStates=Array.from(new Set(visibleProperties.map(p=>p.state_code||''))).sort((a,b)=>a&&b?a.localeCompare(b):a?-1:b?1:0);
  const filtered=items.filter(i=>(i.name+' '+i.location+' '+i.property_name+' '+propertyNumber(i.property_control_number)+' '+i.address).toLowerCase().includes(search.toLowerCase())&&(filter==='all'||status(i.due_date).kind===filter));
  const stats=[{name:'Equipamentos',value:items.length,icon:Wind},{name:'Imóveis',value:properties.length,icon:Building2},{name:'Vencidos',value:items.filter(i=>status(i.due_date).kind==='danger').length,icon:Clock3},{name:'Próximos 5 dias',value:items.filter(i=>status(i.due_date).kind==='warning').length,icon:CalendarDays}];
@@ -79,14 +112,21 @@ export default function Control({equipmentId,displayName,accessTitle='Sócio-adm
   <div className="section-heading"><div><h2>Imóveis e endereços</h2><p className="muted">Fachadas e cadastros organizados por estado.</p></div><div className="card-tools">{!data?.regional&&<a className="text-button property-furniture-link" href="/imoveis/importar">Importar imóveis</a>}<button className="text-button" onClick={()=>open('property')}><Plus size={16}/>Adicionar</button></div></div>
   {loading&&<p role="status">{data?'Atualizando imóveis…':'Carregando imóveis…'}</p>}{error&&<div className="error" role="alert"><p>{error}</p>{data&&<p>Exibindo a última leitura concluída.</p>}<button className="button secondary" onClick={load} disabled={loading}>Tentar de novo</button></div>}{data&&!loading&&!error&&!properties.length&&<p className="nothing">Nenhum imóvel cadastrado. Use Novo imóvel para começar.</p>}
   <label className="field property-state-filter"><span>Filtrar imóveis por estado</span><select value={stateFilter} onChange={e=>setStateFilter(e.target.value)}><option value="">Todos os estados disponíveis</option>{Array.from(new Set(properties.map(p=>p.state_code).filter(Boolean))).sort().map(uf=><option key={uf} value={uf}>{BRAZIL_STATES[uf as keyof typeof BRAZIL_STATES]||uf} · {uf}</option>)}{properties.some(p=>!p.state_code)&&<option value="__unknown__">UF a confirmar</option>}</select></label>
+  <div className="property-list-search">
+   <label className="field" htmlFor="property-list-query"><span>Pesquisar por endereço</span><input ref={propertySearchInput} id="property-list-query" type="search" value={propertySearch} onChange={e=>setPropertySearch(e.target.value)} placeholder="Ex.: José Almeida 17, Rua 2 ou nome da casa" autoComplete="off" spellCheck={false} aria-describedby="property-search-hint property-search-count"/></label>
+   {propertySearch&&<button type="button" className="button secondary" onClick={()=>{setPropertySearch('');propertySearchInput.current?.focus();}}>Limpar busca</button>}
+  </div>
+  <p className="muted" id="property-search-hint">A lista filtra enquanto você digita, dentro do estado selecionado. Use rua, número, bairro, cidade, nome ou código. Não usa GPS.</p>
+  <div className="property-proximity"><button type="button" className="button secondary" onClick={locateNearby} disabled={nearBusy||loading}><MapPin size={16}/>{nearBusy?'Obtendo localização…':'Usar minha localização'}</button>{(nearPoint||nearBusy||nearError)&&<button type="button" className="text-button" onClick={clearNear}>Limpar localização</button>}<p className="muted">Opcional: sua posição é usada apenas nesta tela para comparar imóveis autorizados. Não será salva nem enviada ao painel.</p>{nearError&&<p role="alert">{nearError}</p>}{nearPoint&&<><label className="field"><span>Imóveis em um raio de</span><select value={nearRadius} onChange={e=>setNearRadius(Number(e.target.value))}><option value={100}>100 metros</option><option value={500}>500 metros</option><option value={1000}>1 km</option><option value={5000}>5 km</option><option value={20000}>20 km</option></select></label><p role="status">Distância aproximada, em linha reta; mais próximos primeiro em cada estado. Precisão informada pelo aparelho: {Math.round(nearPoint.accuracy)} m. Confira o endereço antes de selecionar.</p><p className="muted">{textProperties.filter(p=>!validPoint(p)).length} imóveis da busca sem ponto cadastrado não entram no filtro de proximidade.</p></>}</div>
+  {data&&<p className="muted" id="property-search-count" role="status" aria-live="polite">{visibleProperties.length} {visibleProperties.length===1?'imóvel encontrado':'imóveis encontrados'}{stateFilter?' no estado selecionado':''}.</p>}
   {propertyStates.map(uf=>{const group=visibleProperties.filter(p=>(p.state_code||'')===uf);return <section className="property-state-group" key={uf||'unknown'} aria-labelledby={'properties-state-'+(uf||'unknown')}>
    <header className="property-state-heading"><h3 id={'properties-state-'+(uf||'unknown')}>{uf?(BRAZIL_STATES[uf as keyof typeof BRAZIL_STATES]||uf)+' · '+uf:'UF a confirmar'}</h3><span>{group.length} {group.length===1?'imóvel':'imóveis'}</span></header>
    <div className="property-grid">{group.map(p=><article key={p.id}>
     <PropertyFrontThumbnail key={p.front_photo_id||'empty'} propertyId={p.id} name={p.name} assetId={p.front_photo_id}/>
-    <div className="property-card-body"><div className="property-card-title"><h3>{propertyLabel(p)}</h3><div className="card-tools">{!data?.regional&&<CorrectionButton entity="property" id={p.id} label="Editar" ariaLabel={'Editar imóvel e endereço: '+p.name} onSaved={load}/>}<ArchiveButton entity="property" id={p.id} onSaved={load}/></div></div><p>{p.address}</p><PropertyCapacitySummary data={p}/><small>{items.filter(i=>i.property_id===p.id).length} equipamentos</small><a className="text-button property-furniture-link" href={'/imoveis/'+encodeURIComponent(p.id)}>Ver ficha e mobília</a></div>
+    <div className="property-card-body"><div className="property-card-title"><h3>{propertyLabel(p)}</h3><div className="card-tools">{!data?.regional&&<CorrectionButton entity="property" id={p.id} label="Editar" ariaLabel={'Editar imóvel e endereço: '+p.name} onSaved={load}/>}<ArchiveButton entity="property" id={p.id} onSaved={load}/></div></div><p>{p.address}</p>{nearPoint&&<small className="property-proximity-distance">A aproximadamente {Math.round(nearbyDistances.get(p.id)||0)} m de você</small>}<PropertyCapacitySummary data={p}/><small>{items.filter(i=>i.property_id===p.id).length} equipamentos</small><a className="text-button property-furniture-link" href={'/imoveis/'+encodeURIComponent(p.id)} onClick={rememberPropertyBrowse}>Ver ficha e mobília</a></div>
    </article>)}</div>
   </section>;})}
-  {properties.length>0&&!visibleProperties.length&&<p className="nothing">Nenhum imóvel neste estado.</p>}
+  {properties.length>0&&!visibleProperties.length&&<p className="nothing">{nearPoint?'Nenhum imóvel com ponto cadastrado neste raio e nos filtros atuais. Amplie o raio ou limpe a localização.':propertySearch.trim()?'Nenhum imóvel corresponde à busca nos filtros atuais. Tente outra rua, número ou nome da casa.':'Nenhum imóvel neste estado.'}</p>}
  </section>}
  {!propertiesView&&<footer className="pilot-note"><LockKeyhole size={18}/><p>Painel da gestão autorizada. Técnicos acessam somente o aparelho liberado por código temporário.<br/><span>Intervalo operacional: 90 dias · Avisos no chat programados para 8h (Belém).</span></p></footer>}</>}
  {equipmentId&&loading&&<div className="loading" role="status"><LoaderCircle size={20} className="spin"/>Carregando dados…</div>}{equipmentId&&error&&<div className="error" role="alert">{error}<button className="text-button" onClick={load}><RefreshCw size={15}/>Tentar de novo</button></div>}{notice&&<div className="toast" role="status"><Check size={18}/>{notice}<button aria-label="Fechar aviso" onClick={()=>setNotice('')}><X size={16}/></button></div>}

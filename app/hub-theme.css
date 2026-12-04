@@ -164,3 +164,55 @@
  .hub-workspace,:root[data-theme=dark] .hub-workspace{background:#fff}
  .hub-live{display:none}
 }
+
+/* Mobíliza visual identity, adapted from the owner's institutional reference.
+   Presentation only: preserves operational routes, permissions, data and theme choice. */
+.hub-workspace{
+ --hub-bg:#f5f4ef;--hub-surface:#fff;--hub-surface-2:#f0f3f3;
+ --hub-side:#142f3e;--hub-header:#faf9f5;--hub-ink:#163444;
+ --hub-accent:#bd470d;--hub-accent-ink:#a63e0a;
+ --hub-shadow:0 4px 18px -14px #142f3e40;
+}
+:root[data-theme=dark] .hub-workspace{
+ --hub-bg:#142f3e;--hub-surface:#1b3b4b;--hub-surface-2:#214453;
+ --hub-side:#102936;--hub-header:#142f3e;--hub-ink:#f8fafb;
+ --hub-muted:#b8c9d1;--hub-line:#355464;--hub-line-soft:#2a4a59;
+ --hub-card:#1b3b4b;--hub-accent:#ff823e;--hub-accent-ink:#ffad7c;
+ background:var(--hub-bg);
+}
+.hub-workspace .hub-compact-header{border-bottom:2px solid #e96527}
+.hub-workspace .hub-side-brand{padding-bottom:24px;border-bottom:3px solid #ee692b}
+.hub-workspace .hub-side-user{border-top:0}
+.hub-workspace .hub-navigation-links .hub-nav-current{background:#b9470e;border-color:#b9470e;box-shadow:none}
+.hub-workspace .hub-intro{
+ padding:24px 26px;background:#142f3e;color:#fff;border-radius:8px;
+ border-bottom:4px solid #ed6829;align-items:center;
+}
+.hub-workspace .hub-intro h1{color:#fff;font-size:clamp(27px,2.6vw,38px);font-weight:600;line-height:1.15;letter-spacing:-.035em}
+.hub-workspace .hub-intro p{color:#c2d0d7;font-size:15px;line-height:1.5}
+.hub-workspace .hub-intro .eyebrow{color:#ff9b63;letter-spacing:.15em;font-weight:700}
+.hub-workspace .hub-intro .hub-live{background:#214453;border-color:#46616f;color:#e6eef1}
+.hub-workspace .hub-intro .button.secondary{background:#f7f6f2;color:#163444;border-color:#f7f6f2}
+.hub-workspace .hub-intro-actions>.button:not(.secondary){background:#b9470e;border-color:#b9470e;box-shadow:none;color:#fff}
+.hub-workspace .hub-intro-actions>.button:not(.secondary):hover{background:#963809}
+.hub-workspace .hub-overview-card,.hub-workspace .hub-chart-panel,.hub-workspace .hub-requests{border-radius:8px;box-shadow:var(--hub-shadow)}
+.hub-workspace .hub-overview-card::before{height:3px;background:#ed6829;opacity:1}
+.hub-workspace .hub-overview-card>strong{font-size:34px;letter-spacing:-.035em}
+.hub-workspace .hub-overview-card>span:not(.hub-stat-icon){font-size:15px}
+.hub-workspace .hub-overview-card>small{line-height:1.5}
+.hub-workspace .hub-chart-panel h2,.hub-workspace .hub-requests-heading h2{letter-spacing:-.02em}
+@media(max-width:980px){.hub-workspace .hub-intro{flex-wrap:wrap}.hub-workspace .hub-intro-actions{width:100%}}
+@media(max-width:760px){
+ .hub-workspace .hub-intro{padding:21px 18px;gap:18px;border-radius:6px}
+ .hub-workspace .hub-intro h1{font-size:29px}
+ .hub-workspace .hub-intro-actions .button{flex:1;justify-content:center;min-height:48px}
+ .hub-workspace .hub-intro .hub-live{width:100%;justify-content:center}
+}
+@media print{.hub-workspace .hub-intro{background:white;color:black;border:0;padding:0}.hub-workspace .hub-intro h1,.hub-workspace .hub-intro p{color:black}}
+/* Explicit contrast across both theme selections, independent of import order. */
+:root[data-theme=light] .hub-workspace .hub-intro h1,:root[data-theme=dark] .hub-workspace .hub-intro h1{color:#ffffff}
+:root[data-theme=light] .hub-workspace .hub-intro p,:root[data-theme=dark] .hub-workspace .hub-intro p{color:#d3e0e6}
+:root[data-theme=light] .hub-workspace .hub-intro .eyebrow,:root[data-theme=dark] .hub-workspace .hub-intro .eyebrow{color:#ffae7e}
+:root[data-theme=dark] .hub-workspace .hub-overview-card>small,:root[data-theme=dark] .hub-workspace .hub-pending-card summary>small{color:#d3e0e6}
+:root[data-theme=light] .hub-workspace .hub-overview-card>small,:root[data-theme=light] .hub-workspace .hub-pending-card summary>small{color:#465f6c}
+@media print{:root[data-theme] .hub-workspace .hub-intro h1,:root[data-theme] .hub-workspace .hub-intro p,:root[data-theme] .hub-workspace .hub-intro .eyebrow{color:#000}}

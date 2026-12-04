@@ -3,7 +3,7 @@
 import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {CheckCircle2, House, Package, ShieldCheck, Star, Wrench, X} from 'lucide-react';
 import {GUEST_MAINTENANCE_CATEGORIES, type GuestMaintenanceCategory} from '../../lib/guest-request-categories';
-import {normalizeWhatsapp, WHATSAPP_CONSENT_REQUIRED, WHATSAPP_INVALID} from '../../lib/request-notices';
+import {normalizeWhatsapp, whatsappForSubmission, WHATSAPP_CONSENT_REQUIRED, WHATSAPP_INVALID} from '../../lib/request-notices';
 import PhotoFileControls from './photo-file-controls';
 import {prepareMobilizationPhoto} from '../mobilization-form';
 import {
@@ -132,7 +132,7 @@ export default function GuestChannelForm({token}: {token: string}) {
     return {id: crypto.randomUUID(), revision: channel.channel_revision, files: draft.kind === 'rating' ? [] : [...files], values: {
       kind: draft.kind, category: draft.kind === 'maintenance' ? draft.category : '', name: draft.name.trim(),
       job_title: [draft.requester_type, ['Equipe / prestador', 'Outro'].includes(draft.requester_type) ? draft.job_title.trim() : ''].filter(Boolean).join(' · '), location: draft.location.trim(),
-      description: draft.description.trim(), contact: draft.contact.trim(), whatsapp, whatsapp_consent: !!whatsapp,
+      description: draft.description.trim(), contact: draft.contact.trim(), whatsapp: whatsappForSubmission(whatsapp), whatsapp_consent: !!whatsapp,
       company: draft.company.trim(), cost_center: draft.cost_center.trim(),
       items, scores: draft.kind === 'rating' ? {...draft.scores} : emptyGuestScores(), unable_to_photo: draft.kind === 'rating' ? false : draft.unable_to_photo,
       privacy_accepted: true, privacy_version: channel.privacy_version,
@@ -243,7 +243,7 @@ export default function GuestChannelForm({token}: {token: string}) {
                 onChange={event => edit('contact', event.target.value)} autoComplete="off" placeholder="Telefone ou e-mail"/></label>
               {draft.kind !== 'rating' && <>
                 <label className="field"><span>WhatsApp para receber avisos (opcional)</span><input type="tel" inputMode="tel" maxLength={24} value={draft.whatsapp}
-                  onChange={event => editWhatsapp(event.target.value)} autoComplete="off" placeholder="(91) 98888-7777"/></label>
+                  onChange={event => editWhatsapp(event.target.value)} autoComplete="off" placeholder="DDD brasileiro ou +595"/></label>
                 {!!draft.whatsapp.trim() && <label className="guest-check"><input type="checkbox" required checked={draft.whatsapp_consent}
                   onChange={event => edit('whatsapp_consent', event.target.checked)}/><span>Autorizo receber no WhatsApp os avisos desta solicitação. <b aria-hidden="true">*</b></span></label>}
                 <p className="guest-help">Com o WhatsApp informado, você recebe um aviso quando a solicitação é registrada e outro quando ela é encerrada.</p>

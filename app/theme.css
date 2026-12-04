@@ -132,3 +132,21 @@ body:has(.hub-workspace) .theme-toggle-floating,body:has([data-home-root]) .them
  .app-content{margin-left:0}
  .theme-toggle,.help-video-button{display:none}
 }
+
+/* The compact panel header has one navigation trigger. The public site uses other markup. */
+.hub-compact-header .hub-mobile-navigation>summary{width:44px;min-width:44px;min-height:44px;justify-content:center;padding:0}
+.hub-mobile-menu .hub-mobile-admin,.hub-mobile-menu .hub-mobile-signout{border-top:1px solid var(--hub-line);margin-top:8px;padding-top:8px}
+.hub-mobile-menu .hub-mobile-signout .text-button{min-height:44px;color:var(--hub-ink);margin:0 4px}
+@media(max-width:1180px){
+ :root .app-workspace .hub-compact-header .hub-desktop-signout,
+ :root .app-workspace .hub-compact-header .admin-menu{display:none}
+ :root .app-workspace .hub-compact-header .hub-header-options{margin-inline-start:auto}
+ :root .hub-workspace.app-workspace .hub-mobile-navigation>summary{justify-content:center;padding:0}
+}
+@media(max-width:760px){
+ :root .hub-overview-home .hub-compact-header .hub-desktop-signout,
+ :root .hub-overview-home .hub-compact-header .admin-menu{display:none}
+ :root .hub-workspace .hub-compact-header{gap:8px}
+ :root .hub-workspace .hub-header-options{gap:8px;margin-inline-start:auto}
+ :root .hub-workspace .hub-header-options :is(.theme-toggle,.help-video-button){width:44px;min-width:44px;height:44px;padding:0;justify-content:center}
+}

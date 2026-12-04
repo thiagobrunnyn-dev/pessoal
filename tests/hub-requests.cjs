@@ -1,7 +1,7 @@
 // Real TypeScript, real migrations, isolated in-memory SQLite and a synthetic bucket.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 const {DatabaseSync}=require('node:sqlite'),{randomUUID}=require('node:crypto'),zlib=require('node:zlib');
-const root=path.resolve(__dirname,'..'),OWNER='CONFIGURE_VERIFIED_SITE_OWNER_ID',OTHER='synthetic-other-owner';
+const root=path.resolve(__dirname,'..'),OWNER=require('./owner-fixture-harness.cjs').ownerId,OTHER='synthetic-other-owner';
 const sqlite=new DatabaseSync(':memory:');sqlite.exec('PRAGMA foreign_keys=ON');
 for(const file of fs.readdirSync('drizzle').filter(x=>/^\d{4}.*\.sql$/.test(x)).sort())sqlite.exec(fs.readFileSync('drizzle/'+file,'utf8'));
 const ownerActor={userId:OWNER,email:'owner@example.test',displayName:'Owner QA',fullName:'Owner QA'},managerActor={userId:'manager-qa',email:'gerente@example.invalid',displayName:'Manager QA',fullName:'Manager QA'},regionalActor={userId:'regional-qa',email:'manutencao@example.invalid',displayName:'Regional QA',fullName:'Regional QA'};
@@ -11,7 +11,7 @@ const bucket={put:async(key,bytes)=>{objects.set(key,Uint8Array.from(bytes));buc
 class Statement{constructor(sql,args=[]){this.sql=sql;this.args=args;}bind(...args){return new Statement(this.sql,args);}async first(){return sqlite.prepare(this.sql).get(...this.args)||null;}async all(){return {results:sqlite.prepare(this.sql).all(...this.args)};}async run(){return {meta:sqlite.prepare(this.sql).run(...this.args)};}}
 const d1={prepare:sql=>new Statement(sql),batch:async(statements)=>{if(beforeBatch){const hook=beforeBatch;beforeBatch=null;await hook();}sqlite.exec('BEGIN IMMEDIATE');try{const results=statements.map(s=>{if(failEvent&&s.sql.startsWith('INSERT INTO request_intake_events'))throw Error('Injected event failure');return {meta:sqlite.prepare(s.sql).run(...s.args)};});sqlite.exec('COMMIT');if(dropCommitResponse){dropCommitResponse=false;return Promise.reject(Error('Injected commit response loss'));}return results;}catch(error){sqlite.exec('ROLLBACK');throw error;}}};
 const cache={};
-function load(file){file=path.resolve(root,file);if(file.endsWith('.json'))return JSON.parse(fs.readFileSync(file,'utf8'));if(cache[file])return cache[file].exports;const module={exports:{}};cache[file]=module;const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const req=id=>{if(id==='../control'&&/app[\\/](imoveis|centrais)[\\/]page\.tsx$/.test(file))return {__esModule:true,default:function ControlFixture(){}};if(id==='cloudflare:workers')return {env:{DB:d1,BUCKET:bucket}};if(id==='next/navigation')return {redirect:p=>{throw Error('Redirect '+p)},notFound:()=>{throw Error('Not found')}};if(id.endsWith('app/chatgpt-auth'))return {getChatGPTUser:async()=>actor,requireChatGPTUser:async()=>actor};if(id.startsWith('.')){const p=path.resolve(path.dirname(file),id);return load(p+(path.extname(p)?'':'.ts'));}return require(id);};new Function('require','module','exports',js)(req,module,module.exports);return module.exports;}
+function load(file){file=path.resolve(root,file);if(file.endsWith('.json'))return JSON.parse(fs.readFileSync(file,'utf8'));if(cache[file])return cache[file].exports;const module={exports:{}};cache[file]=module;const js=ts.transpileModule(fs.readFileSync(file,'utf8'),{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;const req=id=>{if(id==='../control'&&/app\/(imoveis|centrais)\/page\.tsx$/.test(file.replace(/\\/g,'/')))return {__esModule:true,default:function ControlFixture(){}};if(id==='cloudflare:workers')return {env:{DB:d1,BUCKET:bucket}};if(id==='next/navigation')return {redirect:p=>{throw Error('Redirect '+p)},notFound:()=>{throw Error('Not found')}};if(id.endsWith('app/chatgpt-auth'))return {getChatGPTUser:async()=>actor,requireChatGPTUser:async()=>actor};if(id.startsWith('.')){const p=path.resolve(path.dirname(file),id);return load(p+(path.extname(p)?'':fs.existsSync(p+'.tsx')?'.tsx':'.ts'));}return require(id);};new Function('require','module','exports',js)(req,module,module.exports);return module.exports;}
 const people=load('lib/person-profiles.ts'),route=load('app/api/people/route.ts'),photoRoute=load('app/api/people/photos/[id]/route.ts'),access=load('lib/app-access.ts'),region=load('lib/regional-access.ts');
 const get=(sql,...args)=>sqlite.prepare(sql).get(...args),count=table=>get('SELECT count(*) n FROM '+table).n;
 const run=(sql,...args)=>sqlite.prepare(sql).run(...args);
@@ -60,21 +60,24 @@ await test('assigned PA requests without a property remain global-only in overvi
 await test('invalid filters fail explicitly and do not broaden scope',async()=>{await reject(hub.hubData(OWNER,new URLSearchParams('state_code=PA&state_code=MG')),400);await reject(manage.intakeList(owner,new URLSearchParams('overview=1&property_id=wrong')),400);});
 await test('SSR property and equipment routes use distinct metadata and control views',async()=>{const properties=load('app/imoveis/page.tsx'),equipment=load('app/centrais/page.tsx');assert.equal(properties.metadata.title,'Imóveis e endereços');assert.equal(equipment.metadata.title,'Centrais de ar');const page=await properties.default({searchParams:Promise.resolve({new:'property'})});assert.equal(page.props.view,'properties');assert.equal(page.props.initialNewProperty,true);assert.ok(page.props.initialData.properties);const air=await equipment.default({searchParams:Promise.resolve({})});assert.equal(air.props.view,undefined);await assert.rejects(equipment.default({searchParams:Promise.resolve({new:'property'})}),/Redirect \/imoveis\?new=property/);});
 await test('dashboard HTTP route responds no-store and applies regional scope',async()=>{const route=load('app/api/hub/route.ts');const res=await route.GET(new Request('https://qa.example/api/hub'));assert.equal(res.status,200);assert.match(res.headers.get('cache-control'),/no-store/);assert.ok(Array.isArray((await res.json()).requests));await regional(async()=>{const denied=await route.GET(new Request('https://qa.example/api/hub?state_code=MG'));assert.equal(denied.status,400);});const previous=actor;actor=null;try{assert.equal((await route.GET(new Request('https://qa.example/api/hub'))).status,401);}finally{actor=previous;}});
-await test('pending air maintenance stays visible in the dashboard',async()=>{
- const propertyId=seedProperty('Imóvel com manutenção pendente'),equipmentId=randomUUID(),item='Filtro de ar QA';
- run('INSERT INTO equipment(id,owner_id,property_id,name,location,checklist,created_at) VALUES(?,?,?,?,?,?,?)',equipmentId,OWNER,propertyId,'Central QA','Sala QA',JSON.stringify([item]),new Date().toISOString());
- const fields={request_id:randomUUID(),service_date:today,service_time:'09:00',responsible:'Técnico QA',checklist_results:JSON.stringify([{item,status:'done'}]),confirmed:'yes',evidence_pending:'yes',evidence_note:'Fotos da manutenção a anexar'};
- const data=new FormData();for(const [name,value] of Object.entries(fields))data.set(name,value);
- const {saveMaintenance}=load('lib/maintenance-record.ts');
- assert.equal((await saveMaintenance(data,{ownerId:OWNER,equipmentId,operator:owner})).completion,'pending');
-
- const hubRoute=load('app/api/hub/route.ts');
- const response=await hubRoute.GET(new Request('https://qa.example/api/hub?property_id='+propertyId));
- assert.equal(response.status,200);
- const dashboard=await response.json();
- assert.equal(dashboard.pending.air,1);
- assert.equal(dashboard.charts.services.find(row=>row.status==='pending').air,1);
- assert.equal(dashboard.counts.completed,0);
+await test('attention reports verified dates, full overdue count, and current regional scope',async()=>{
+ const pa=seedProperty('Attention PA'),ma=seedProperty('Attention MA','MA'),today='2026-11-16';
+ const seed=(id,property,due,status='open',opened='2026-11-10')=>{
+  run(`INSERT INTO work_orders(id,owner_id,property_id,property_name,address,description,responsible,priority,status,opened_on,last_event_id,created_by,created_at,updated_by,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,OWNER,property,'old label','Endereço de teste','QA '+id,'','normal',status,opened,'evt',OWNER,today,OWNER,today);
+  run(`INSERT INTO operation_plans(id,owner_id,item_type,item_id,due_date,last_event_id,updated_at) VALUES(?,?,?,?,?,?,?)`,'plan-'+id,OWNER,'order',id,due,'evt',today);
+ };
+ for(let j=0;j<5;j++)seed('att-'+j,pa,'2026-11-12');
+ seed('att-today',pa,today);seed('att-out',ma,'2026-11-14');
+ seed('att-complete',pa,'2026-11-12','completed');seed('att-old',pa,'2026-11-02');
+ seed('att-future',pa,'2026-11-19');seed('att-unknown',pa,null);
+ run("DELETE FROM regional_snapshots WHERE entity_type='work_order' AND entity_id LIKE 'att-%' AND entity_id<>'att-out'");
+ run('INSERT INTO regional_snapshots(id,entity_type,entity_id,property_id,state_code,created_at) VALUES(?,?,?,?,?,?)','att-snap-order','work_order','att-0',pa,'PA',today);
+ run('INSERT INTO regional_snapshots(id,entity_type,entity_id,property_id,state_code,created_at) VALUES(?,?,?,?,?,?)','att-snap-plan','operation_plan','plan-att-0',pa,'PA',today);
+ const g=await hub.hubAttention(OWNER,empty,today);
+ assert.equal(g.overdue,6);assert.equal(g.items.length,4);assert.equal(g.items[0].owner,null);assert.equal(g.items[0].property,'Attention PA');assert.equal(g.items[0].href,'/ordens?id=att-0');
+ const byUF=await hub.hubAttention(OWNER,{...empty,state_code:'MA'},today);assert.equal(byUF.overdue,1);assert.deepEqual(byUF.items.map(v=>v.id),['order:att-out']);
+ assert.equal((await hub.hubAttention(OTHER,empty,today)).overdue,0);
+ await regional(async()=>{const x=await hub.hubAttention(OWNER,empty,today);assert.equal(x.overdue,1);assert.deepEqual(x.items.map(v=>v.id),['order:att-0']);});
 });
 console.log(JSON.stringify({passed:report.filter(r=>r.pass).length,failed:report.filter(r=>!r.pass).length}));if(report.some(r=>!r.pass)){console.error(report.filter(r=>!r.pass));process.exitCode=1;}
 })().catch(e=>{console.error(e);process.exitCode=1;});

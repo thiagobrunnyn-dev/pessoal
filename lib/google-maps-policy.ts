@@ -1,5 +1,5 @@
 // Server-only policy; never import this module from a client component.
-export const MAPS_SITE_ORIGIN = 'https://mobiliza.example.invalid';
+import {isMapsSameOriginRequest} from './google-maps-origins';
 export const MAPS_CONFIG_OBJECT = 'private-config/google-maps/v1.json';
 export const MAPS_HEADERS = {
   'Cache-Control': 'private, no-store, max-age=0',
@@ -59,11 +59,7 @@ export function statusOf(config: MapsConfig | null): MapsStatus {
   return {configured: !!config, enabled: config?.enabled === true, revision: config?.revision ?? 0};
 }
 function checkWriteOrigin(request: Request) {
-  if (new URL(request.url).origin !== MAPS_SITE_ORIGIN || request.headers.get('origin') !== MAPS_SITE_ORIGIN) {
-    throw new MapsError('Origem inválida.', 403);
-  }
-  const fetchSite = request.headers.get('sec-fetch-site');
-  if (fetchSite && fetchSite !== 'same-origin') throw new MapsError('Origem inválida.', 403);
+  if (!isMapsSameOriginRequest(request)) throw new MapsError('Origem inválida.', 403);
 }
 const reply = (data: unknown, status = 200) => Response.json(data, {status, headers: MAPS_HEADERS});
 function failure(error: unknown) {

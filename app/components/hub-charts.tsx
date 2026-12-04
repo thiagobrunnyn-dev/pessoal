@@ -7,7 +7,7 @@ const sources:{key:ServiceSource;label:string;href:string}[]=[
  {key:'air',label:'Centrais de ar',href:'/centrais'},
  {key:'cleaning',label:'Limpeza',href:'/limpeza'},
 ];
-const statusLabels:Record<ServiceStatus,string>={open:'Abertos',in_progress:'Em andamento',pending:'Com pendência / parados',completed:'Concluídos',not_performed:'Não realizados'};
+const statusLabels:Record<ServiceStatus,string>={open:'Abertos',in_progress:'Em andamento',pending:'Com pendência / parados',evidence_pending:'Aguardando evidência',completed:'Concluídos',not_performed:'Não realizados'};
 const width=(value:number,max:number)=>`${Math.max(0,Math.min(100,max>0?value/max*100:0))}%`;
 
 /** Native bars and SVG rings share the Hub payload: no chart library, extra request or images. */
@@ -39,9 +39,13 @@ export default function HubCharts({data,loading=false}:{data:HubSummary|null;loa
    </>}
   </article>
   <article className="hub-chart-panel" aria-labelledby="services-chart-title">
-   <header className="hub-chart-header"><div><span className="hub-chart-kicker"><ChartNoAxesCombined size={16}/>Serviços</span><h2 id="services-chart-title">Situação dos serviços</h2></div><a className="hub-chart-total" href="/hoje"><strong>{data?.pending.total??'—'}</strong><span>pendentes</span></a></header>
+   <header className="hub-chart-header"><div><span className="hub-chart-kicker"><ChartNoAxesCombined size={16}/>Serviços</span><h2 id="services-chart-title" >Serviços por situação</h2></div><a className="hub-chart-total" href="/hoje"><strong>{data?.pending.total??'—'}</strong><span>pendentes</span></a></header>
    {!services?<p className="hub-chart-empty" role="status">{loading?'Carregando serviços…':'Serviços indisponíveis. Atualize para consultar.'}</p>:<>
-    {pendingTotal>0?<div className="hub-service-summary"><HubDonut parts={sources.map(source=>({key:source.key,label:source.label,value:data!.pending[source.key],tone:source.key}))}><strong>{pendingTotal}</strong><span>pendentes</span></HubDonut><ul className="hub-service-split" aria-label="Pendentes por área">{sources.map(source=><li key={source.key}><a href={source.href}><i className={'chart-'+source.key}/><span>{source.label}</span><strong>{data!.pending[source.key]}</strong></a></li>)}</ul></div>:<div className="hub-chart-legend hub-service-legend">{sources.map(source=><a href={source.href} key={source.key}><i className={'chart-'+source.key}/>{source.label}</a>)}</div>}
+    {servicesTotal? <div className="hub-service-summary hub-service-by-status">
+     <HubDonut size={112} parts={services.map(row=>({key:row.status,label:statusLabels[row.status],value:row.total,tone:'status-'+row.status}))}><strong>{servicesTotal}</strong><span>registros</span></HubDonut>
+     <ul className="hub-service-split" aria-label="Totais por situação">{services.filter(row=>row.total>0).map(row=><li key={row.status}><span><i className={'chart-status-'+row.status}/>{statusLabels[row.status]}</span><strong>{row.total}</strong></li>)}</ul>
+    </div>:null}
+    {pendingTotal>0&&<details className="hub-service-regions"><summary>Pendências por área</summary><ul className="hub-service-split" aria-label="Pendentes por área">{sources.map(source=><li key={source.key}><a href={source.href}><i className={'chart-'+source.key}/><span>{source.label}</span><strong>{data!.pending[source.key]}</strong></a></li>)}</ul></details>}
     {servicesTotal===0?<p className="hub-chart-empty">Sem registros de serviços.</p>:<div className="hub-service-plot">
      {services.map(row=><details className="hub-service-row" key={row.status}>
       <summary aria-label={`${statusLabels[row.status]}: ${row.total}. Ver por área.`}><span className="hub-chart-row-heading"><span>{statusLabels[row.status]}</span><strong>{row.total}</strong></span><span className="hub-chart-track" aria-hidden="true">{sources.map(source=><span className={'chart-'+source.key} key={source.key} style={{width:width(row[source.key],servicesMax)}}/>)}</span></summary>
@@ -49,7 +53,7 @@ export default function HubCharts({data,loading=false}:{data:HubSummary|null;loa
      </details>)}
      <div className="hub-chart-axis" aria-hidden="true"><span>0</span><span>{servicesMax} registros</span></div>
     </div>}
-    <p className="hub-chart-note">OS atuais e último registro real de cada central ou local/frequência de limpeza. Testes excluídos. Concluído indica execução declarada.</p>
+    <p className="hub-chart-note">OS atuais e último registro real de cada central ou local/frequência de limpeza. Testes excluídos. “Concluído” indica execução declarada. A fila de evidências só inclui pendências identificadas no registro.</p>
    </>}
   </article>
  </section>;

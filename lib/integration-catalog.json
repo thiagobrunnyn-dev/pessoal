@@ -1145,5 +1145,29 @@
       "summary",
       "sync_chats"
     ]
+  },
+  {
+    "path": "inspection-pdf-imports",
+    "title": "PDFs de vistorias do imóvel",
+    "methods": [
+      "GET",
+      "POST"
+    ],
+    "body": "multipart/form-data",
+    "description": "GET com property_id retorna imóvel, revision, scope_version e PDFs do escopo atual; com file devolve o original. POST anexa um único PDF original de até 12 MB, exclusivamente mode=attachment_only e confirmed=yes, sem extração ou assinatura. Use property_revision e scope_version da consulta. request_id preserva o envio; SHA-256 deduplica por imóvel e escopo. POST exige credencial write.",
+    "query": [
+      "property_id",
+      "file"
+    ],
+    "fields": [
+      "file",
+      "property_id",
+      "property_revision",
+      "scope_version",
+      "request_id",
+      "mode",
+      "confirmed"
+    ],
+    "actions": []
   }
 ]

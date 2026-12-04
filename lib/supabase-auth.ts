@@ -265,3 +265,67 @@ export async function createPasswordMember(env: Cloudflare.Env, input: {name: st
   if (active.meta.changes !== 1) throw pending();
   return {email: input.email, temporary_password: temporaryPassword};
 }
+
+export async function linkExistingPasswordMember(env: Cloudflare.Env,
+  input: {providerUserId: string; name: string; email: string; role: MemberRole}, admin: Operator) {
+  if (!canAdminister(admin)) throw new RequestError('Apenas o administrador pode vincular usuários.', 403);
+  await recheckOperator(admin);
+  const config = configuration(env);
+  const secret = env.MOBILIZA_SUPABASE_SECRET_KEY?.trim();
+  const db = env.DB;
+  if (!db || !secret || !/^sb_secret_[A-Za-z0-9_-]{10,128}$/.test(secret)) {
+    throw new RequestError('O vínculo de usuários ainda precisa ser configurado.', 503);
+  }
+  if (!UUID.test(input.providerUserId) || input.providerUserId === config.ownerId || config.members.has(input.providerUserId)) {
+    throw new RequestError('Esta conta não pode receber um novo vínculo por esta opção.');
+  }
+
+  const response = await authRequest(config, '/admin/users/' + input.providerUserId, {method: 'GET'}, secret);
+  if (response.status === 404) throw new RequestError('Conta não encontrada no Supabase.', 404);
+  if (!response.ok) throw unavailable();
+  const user = await response.json<{
+    id?: unknown; email?: unknown; email_confirmed_at?: unknown;
+    is_anonymous?: unknown; banned_until?: unknown; deleted_at?: unknown;
+  }>();
+  const bannedUntil = user?.banned_until;
+  if (!user || user.id !== input.providerUserId || typeof user.email !== 'string' ||
+      user.email.toLowerCase() !== input.email || typeof user.email_confirmed_at !== 'string' ||
+      !Number.isFinite(Date.parse(user.email_confirmed_at)) ||
+      (user.is_anonymous !== undefined && user.is_anonymous !== false) ||
+      (user.deleted_at !== undefined && user.deleted_at !== null && user.deleted_at !== '') ||
+      (bannedUntil !== undefined && bannedUntil !== null && bannedUntil !== '' &&
+        (typeof bannedUntil !== 'string' || !Number.isFinite(Date.parse(bannedUntil)) || Date.parse(bannedUntil) > Date.now()))) {
+    throw new RequestError('Confira o UID, o e-mail confirmado e a situação da conta no Supabase.', 409);
+  }
+  await recheckOperator(admin);
+
+  const userId = 'supabase:' + input.providerUserId;
+  const conflict = () => new RequestError('Já existe um cadastro com este UID ou e-mail. Confira o vínculo na área Equipe.', 409);
+  const matches = () => db.prepare(`SELECT user_id, email, display_name, role, status
+    FROM app_members WHERE user_id=? OR lower(email)=?`)
+    .bind(userId, input.email).all<{user_id: string; email: string; display_name: string | null; role: string; status: string}>();
+  const exactMatch = (rows: Awaited<ReturnType<typeof matches>>['results']) => rows.length === 1 &&
+    rows[0].user_id === userId && rows[0].email.toLowerCase() === input.email &&
+    rows[0].display_name === input.name && rows[0].role === input.role && rows[0].status === 'active';
+  const existing = await matches();
+  if (existing.results.length && !exactMatch(existing.results)) throw conflict();
+
+  const linked = {user_id: userId, email: input.email, name: input.name, role: input.role};
+  if (existing.results.length) {
+    await recheckOperator(admin);
+    return {...linked, alreadyLinked: true};
+  }
+
+  const createdAt = new Date().toISOString();
+  const auth = operatorGuard(admin);
+  const result = await db.prepare(`INSERT INTO app_members
+    (user_id, email, display_name, role, status, revision, requested_at, approved_at, approved_by, password_change_required)
+    SELECT ?, ?, ?, ?, 'active', 1, ?, ?, ?, 0
+    WHERE NOT EXISTS (SELECT 1 FROM app_members WHERE user_id=? OR lower(email)=?) AND ${auth.sql}`)
+    .bind(userId, input.email, input.name, input.role, createdAt, createdAt, admin.actor.userId,
+      userId, input.email, ...auth.args).run();
+  await recheckOperator(admin);
+  const saved = await matches();
+  if (!exactMatch(saved.results)) throw conflict();
+  return {...linked, alreadyLinked: result.meta.changes !== 1};
+}

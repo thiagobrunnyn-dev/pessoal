@@ -200,13 +200,23 @@ function darkRules(css) {
       if (inner.length) out.push(`${prelude}{\n${inner.join('\n')}\n}`);
       continue;
     }
-    const selectors = splitTop(prelude, ',').map(darkSelector).filter(Boolean);
-    if (!selectors.length) continue;
-    const declarations = splitTop(body, ';').map(declaration => {
-      const colon = declaration.indexOf(':');
-      return colon === -1 ? null : darkDeclaration(declaration.slice(0, colon).trim().toLowerCase(), declaration.slice(colon + 1), prelude);
-    }).filter(Boolean);
-    if (declarations.length) out.push(`${selectors.join(',')}{${declarations.join(';')}}`);
+    const sourceSelectors = splitTop(prelude, ',').map(selector => selector.trim()).filter(Boolean);
+    const explicit = sourceSelectors.filter(selector => selector.startsWith(DARK) && !PAPER.test(selector));
+    const selectors = sourceSelectors.filter(selector => !selector.startsWith(DARK)).map(darkSelector).filter(Boolean);
+    if (selectors.length) {
+      const declarations = splitTop(body, ';').map(declaration => {
+        const colon = declaration.indexOf(':');
+        return colon === -1 ? null : darkDeclaration(declaration.slice(0, colon).trim().toLowerCase(), declaration.slice(colon + 1), prelude);
+      }).filter(Boolean);
+      if (declarations.length) out.push(`${selectors.join(',')}{${declarations.join(';')}}`);
+    }
+    // A source rule already scoped to the dark theme is an authored override.
+    // Copy it after mapped rules with its exact values and specificity; mapping
+    // it again changes the approved colour and duplicates the theme attribute.
+    if (explicit.length) {
+      const declarations = splitTop(body, ';').map(declaration => declaration.trim()).filter(Boolean);
+      if (declarations.length) out.push(`${explicit.join(',')}{${declarations.join(';')}}`);
+    }
   }
   return out;
 }

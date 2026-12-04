@@ -76,4 +76,11 @@
 :root[data-theme=dark] .occ-report-table th,:root[data-theme=dark] .occ-report-table td{border-bottom-color:#21394b}
 :root[data-theme=dark] .occ-report-table tbody th span{color:#95aaba}
 :root[data-theme=dark] .occ-report-table thead,:root[data-theme=dark] .occ-report-table tfoot{background-color:#142535}
+:root[data-theme=dark] .occ-person-identity>strong{color:var(--ink,#e9f0f5)}
+:root[data-theme=dark] .occ-guest-avatar{background:var(--line,#1b3042);color:var(--ink,#e9f0f5)}
+:root[data-theme=dark] .occ-date-calendar{border-color:#233b4f}
+:root[data-theme=dark] .occ-date-grid>span{color:var(--muted,#92a7b8)}
+:root[data-theme=dark] .occ-date-day[aria-pressed=true]{color:#fff;background-color:#a13c04;border-color:#c65d31}
+:root[data-theme=dark] .occ-room-photo-error{color:#ffad93}
+:root[data-theme=dark] .occ-room-photo-error{color:#ffaf96}
 }

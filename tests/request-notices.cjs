@@ -3,14 +3,14 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
 const {DatabaseSync} = require('node:sqlite'), {randomUUID} = require('node:crypto');
 const {harness, walk, words} = require('./request-hooks-harness.cjs');
-const root = path.resolve(__dirname, '..'), OWNER = 'CONFIGURE_VERIFIED_SITE_OWNER_ID', ORIGIN = 'https://qa.example';
+const root = path.resolve(__dirname, '..'), OWNER = require('./owner-fixture-harness.cjs').ownerId, ORIGIN = 'https://qa.example';
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys=ON');
 for (const file of fs.readdirSync(root + '/drizzle').filter(name => /^\d{4}.*\.sql$/.test(name)).sort()) sqlite.exec(fs.readFileSync(root + '/drizzle/' + file, 'utf8'));
 
 const owner = {userId: OWNER, email: 'qa@example.test', displayName: 'Owner QA', fullName: 'Owner QA'};
-const manager = {userId: 'manager-qa', email: 'gerente@example.invalid', displayName: 'Manager QA', fullName: 'Manager QA'};
-const regional = {userId: 'regional-qa', email: 'manutencao@example.invalid', displayName: 'Regional QA', fullName: 'Regional QA'};
+const manager = {userId: 'manager-qa', displayName: 'Manager QA', fullName: 'Manager QA'};
+const regional = {userId: 'regional-qa', displayName: 'Regional QA', fullName: 'Regional QA'};
 let actor = owner;
 // When set, every statement that touches the notice queue fails, as if the queue were broken.
 let failNotices = false;
@@ -64,6 +64,8 @@ const intakeRoute = load('app/api/request-forms/[kind]/route.ts');
 const guestPublic = load('lib/guest-channel-public.ts'), guestManage = load('lib/guest-channel-management.ts'), guestModel = load('lib/guest-channel-model.ts');
 const model = load('lib/request-notices.ts'), runtime = load('lib/request-notices-runtime.ts'), whatsapp = load('lib/whatsapp.ts'), access = load('lib/app-access.ts'), region = load('lib/regional-access.ts');
 const get = (sql, ...args) => sqlite.prepare(sql).get(...args), all = (sql, ...args) => sqlite.prepare(sql).all(...args), run = (sql, ...args) => sqlite.prepare(sql).run(...args);
+manager.email = access.MEMBER_INVITATIONS.find(invitation => invitation.role === 'general_manager').email;
+regional.email = access.MEMBER_INVITATIONS.find(invitation => invitation.role === 'maintenance_lead').email;
 for (const [member, role] of [[manager, 'general_manager'], [regional, 'maintenance_lead']]) run("INSERT INTO app_members (user_id,email,display_name,role,status,revision,requested_at) VALUES (?,?,?,?,'active',0,?)", member.userId, member.email, member.displayName, role, '2026-10-06T00:00:00Z');
 const ownerOp = {actor: owner, ownerId: OWNER, role: 'owner', title: 'Owner', revision: 0};
 
@@ -298,6 +300,32 @@ const GENERAL = '120363000000000010@g.us', GROUP_A = '120363000000000011@g.us', 
     channelForm.unmount();
   });
 
+  await test('both request screens send explicit +595 and retain Brazilian serialization', async () => {
+    for (const [typed, expected] of [['+595 961 234 567', '+595961234567'], ['(91) 98888-7777', NUMBER]]) {
+      for (const isQr of [false, true]) {
+        const screen = isQr
+          ? harness('app/components/guest-channel-form.tsx', {token: 'a'.repeat(64)}, 'default', {stubPhotoPreparation: true})
+          : harness('app/components/request-intake-form.tsx', {kind: 'maintenance'}, 'default', {stubPhotoPreparation: true});
+        if (isQr) {
+          screen.resolve(0, {property: {name: 'República QA', address: 'Rua QA', code: '01'}, channel_revision: 1, privacy_version: guestModel.GUEST_PRIVACY_VERSION});
+          await screen.settle();
+        }
+        const fields = isQr
+          ? [['Seu nome', 'Pessoa QA'], ['Assunto', 'air_conditioning'], ['Você é', 'Hóspede'], ['Descreva', 'Texto QA'], ['Não consigo fotografar', true], ['Li e concordo', true]]
+          : [['Seu nome', 'Pessoa QA'], ['Sua função', 'Cliente'], ['Empresa onde trabalha', 'Empresa QA'], ['República / imóvel', 'Local QA'], ['Endereço do local', 'Rua QA, 123'], ['Descreva a solicitação', 'Texto QA'], ['Confirmo o envio', true]];
+        for (const [field, value] of fields) type(screen, field, value);
+        type(screen, 'WhatsApp para receber avisos', typed);
+        type(screen, 'Autorizo receber no WhatsApp', true);
+        submit(screen);
+        const values = await postedValues(screen);
+        assert.equal(values.whatsapp, expected);
+        const parsed = isQr ? guestModel.parseGuestValues(values) : intakeModel.parseIntakeValues('maintenance', values);
+        assert.equal(parsed.whatsapp, model.normalizeWhatsapp(typed));
+        screen.unmount();
+      }
+    }
+  });
+
   await test('Central screen: role badges and controls, and the read-only notice list', async () => {
     const screen = 'app/whatsapp/whatsapp-central.tsx';
     const row = {id: '11111111-1111-4111-8111-111111111111', chat_jid: GENERAL, name: 'Solicitações gerais', participants_count: 8, monitored: 0, property_id: null, property_name: null, last_message_at: null, revision: 4, requests_default: 1, management_default: 0, messages_24h: 0, open_requests: 0};
@@ -312,13 +340,42 @@ const GENERAL = '120363000000000010@g.us', GROUP_A = '120363000000000011@g.us', 
     group.resolve(0, {chat: row, messages: [], has_more: false, requests: [], summaries: [], can_manage: true});
     await group.settle();
     assert.ok(group.button('Deixar de usar como grupo geral'));
-    // Giving a role asks first, because it takes the role from the group that has it.
-    group.button('Usar como grupo da gestão (assistente Mobi)').props.onClick();
-    assert.deepEqual([group.confirmCalls, group.requests.length], [1, 1]);
-    group.confirm(true);
-    group.button('Usar como grupo da gestão (assistente Mobi)').props.onClick();
+    const openManagement = 'Usar como grupo da gestão (assistente Mobi)';
+    group.button(openManagement).props.onClick();
+    group.flush();
+    assert.deepEqual([group.confirmCalls, group.requests.length], [0, 1]);
+    assert.match(group.words, /O assistente Mobi passa a responder nele\. Se outro grupo tinha essa função, deixa de ter\./);
+    group.button('Cancelar').props.onClick();
+    group.flush();
+    assert.equal(group.requests.length, 1);
+    assert.equal(group.button('Confirmar grupo da gestão'), undefined);
+    group.button(openManagement).props.onClick();
+    group.flush();
+    const confirmManagement = group.button('Confirmar grupo da gestão');
+    confirmManagement.props.onClick();
+    confirmManagement.props.onClick();
+    assert.equal(group.requests.length, 2);
     assert.deepEqual(JSON.parse(group.requests[1].init.body), {action: 'group_role', chat_id: row.id, role: 'management', enabled: true, expected_revision: 4});
+    group.resolve(1, {error: 'O grupo foi atualizado.'}, 409);
+    await group.settle();
+    assert.ok(group.words.includes('O grupo foi atualizado.'));
+    assert.ok(group.button('Confirmar grupo da gestão'));
+    group.setProps({id: '22222222-2222-4222-8222-222222222222'});
+    assert.equal(group.button('Confirmar grupo da gestão'), undefined);
     group.unmount();
+
+    const general = harness(screen, {id: row.id, properties: [], onClose() {}, onDone() {}}, 'ChatPanel');
+    general.timers();
+    general.resolve(0, {chat: {...row, requests_default: 0}, messages: [], has_more: false, requests: [], summaries: [], can_manage: true});
+    await general.settle();
+    general.button('Usar como grupo geral de solicitações').props.onClick();
+    general.flush();
+    assert.equal(general.requests.length, 1);
+    assert.match(general.words, /Ele passa a receber os avisos das solicitações cujo imóvel não tem grupo\. Se outro grupo tinha essa função, deixa de ter\./);
+    general.button('Confirmar grupo geral').props.onClick();
+    assert.equal(general.requests.length, 2);
+    assert.deepEqual(JSON.parse(general.requests[1].init.body), {action: 'group_role', chat_id: row.id, role: 'requests', enabled: true, expected_revision: 4});
+    general.unmount();
 
     const list = harness(screen, {notices: [
       {id: 'n1', source: 'intake', source_id: 'intake-id', protocol: 'MAN-QA', event: 'received', target: 'requester', chat_name: null, requester: MASKED, status: 'failed', created_at: '2026-11-13T17:32:00.000Z', sent_at: null, error: 'Chat ••••7777@c.us not found', purged_at: null},
@@ -385,6 +442,23 @@ const GENERAL = '120363000000000010@g.us', GROUP_A = '120363000000000011@g.us', 
     assert.deepEqual([notices[0].target, notices[0].requester_jid, notices[0].chat_id, notices[0].status, notices[0].event], ['requester', JID, null, 'queued', 'received']);
     const stored = JSON.parse(row.values_json);
     assert.deepEqual([stored.whatsapp, stored.whatsapp_consent], [NUMBER, true]);
+    drainQueue();
+  });
+
+  await test('Paraguayan mobiles require +595 on input and are stored, masked and queued canonically', async () => {
+    const typed = '+595 961 234 567', canonical = '595961234567', jid = canonical + '@c.us';
+    assert.equal(model.normalizeWhatsapp(typed), canonical);
+    for (const invalid of [canonical, '0961 234 567', '+595 0961 234 567', '+595 911 234 567', '+595 961 234 56', '+595 21 234 5678']) {
+      assert.equal(model.normalizeWhatsapp(invalid), null, invalid);
+    }
+    assert.throws(() => model.readNoticeContact(typed, false), {message: model.WHATSAPP_CONSENT_REQUIRED});
+    assert.equal(model.consentedWhatsapp({whatsapp: canonical, whatsapp_consent: true}), canonical);
+    assert.equal(model.consentedWhatsapp({whatsapp: canonical, whatsapp_consent: false}), null);
+    assert.equal(model.whatsappJid(canonical), jid);
+    assert.equal(model.maskWhatsapp(jid), '•••••-4567');
+    const row = await intake('maintenance', {whatsapp: typed, whatsapp_consent: true});
+    assert.equal(JSON.parse(row.values_json).whatsapp, canonical);
+    assert.deepEqual(noticesOf(row).map(notice => [notice.target, notice.requester_jid, notice.status]), [['requester', jid, 'queued']]);
     drainQueue();
   });
 

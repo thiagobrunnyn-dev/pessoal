@@ -12,10 +12,23 @@ function files(dir, test, out = []) {
   }
   return out;
 }
-function load(file, stubs = {}) {
-  const js = ts.transpileModule(read(file), {compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true}}).outputText;
+function load(file, stubs = {}, cache = new Map()) {
+  file = path.resolve(root, file);
+  if (cache.has(file)) return cache.get(file).exports;
   const mod = {exports: {}};
-  new Function('require', 'module', 'exports', 'React', js)(id => id in stubs ? stubs[id] : require(id), mod, mod.exports, React);
+  cache.set(file, mod);
+  const js = ts.transpileModule(fs.readFileSync(file, 'utf8'), {fileName: file, compilerOptions: {module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, esModuleInterop: true}}).outputText;
+  const req = id => {
+    if (id in stubs) return stubs[id];
+    if (id.endsWith('.css')) return {};
+    if (id.startsWith('.')) {
+      let target = path.resolve(path.dirname(file), id);
+      if (!path.extname(target)) target += fs.existsSync(target + '.tsx') ? '.tsx' : '.ts';
+      return load(target, stubs, cache);
+    }
+    return require(id);
+  };
+  new Function('require', 'module', 'exports', 'React', js)(req, mod, mod.exports, React);
   return mod.exports;
 }
 
@@ -33,6 +46,45 @@ const PLAIN = ['acesso', 'canal', 'entrar', 'formularios', 'mapa'];
   await test('as folhas escuras geradas estão em dia com as folhas claras', () => {
     const result = spawnSync(process.execPath, [path.join(root, 'scripts/build-dark-theme.mjs'), '--check'], {encoding: 'utf8'});
     assert.equal(result.status, 0, result.stderr || result.stdout);
+  });
+
+  await test('o gerador preserva as cores escuras explícitas e os quatro cartões de ocupação', async () => {
+    const {pathToFileURL} = require('node:url');
+    const {buildDark} = await import(pathToFileURL(path.join(root, 'scripts/build-dark-theme.mjs')).href);
+    const dark = buildDark('app/occupancy.css');
+    assert.match(dark, /:root\[data-theme=dark\] \.occ-room-photo-error\{color:#ffaf96\}/);
+    assert.doesNotMatch(dark, /\[data-theme=dark\]\[data-theme=dark\]/);
+    for (const rule of [
+      '.occ-stat{background-color:#132332;border-color:#203648}',
+      '.occ-stat>svg{color:var(--orange,#ff8a3d)}',
+      '.occ-stat>strong{color:#e9f0f5}',
+      '.occ-stat>span{color:#92a7b8}',
+    ]) assert.ok(dark.includes(':root[data-theme=dark] ' + rule), rule);
+  });
+
+  await test('as cores explícitas dos cartões executivos mantêm contraste nos dois temas', () => {
+    const postcss = require('postcss');
+    const theme = postcss.parse(read('app/hub-theme.css'));
+    const executive = postcss.parse(read('app/executive-system.css'));
+    const luminance = hex => {
+      let digits = hex.slice(1);
+      if (digits.length === 3) digits = [...digits].map(char => char + char).join('');
+      const channels = [0, 2, 4].map(index => parseInt(digits.slice(index, index + 2), 16) / 255)
+        .map(value => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4);
+      return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+    };
+    for (const [selection, color, background] of [['dark', '#d3e0e6', '#142d3d'], ['light', '#465f6c', '#fff']]) {
+      const selector = `:root[data-theme=${selection}] .hub-workspace .hub-overview-card>small`;
+      const rule = theme.nodes.find(node => node.type === 'rule' && node.selectors.includes(selector));
+      assert.ok(rule, selector);
+      assert.equal(rule.nodes.find(node => node.prop === 'color').value, color);
+      assert.ok(rule.selectors.includes(`:root[data-theme=${selection}] .hub-workspace .hub-pending-card summary>small`));
+      const tokenSelector = selection === 'dark' ? ':root[data-theme=dark] .hub-workspace.executive-design' : ':root .hub-workspace.executive-design';
+      const tokens = executive.nodes.find(node => node.type === 'rule' && node.selector === tokenSelector);
+      assert.equal(tokens.nodes.find(node => node.prop === '--hub-card').value, background);
+      const contrast = (Math.max(luminance(color), luminance(background)) + .05) / (Math.min(luminance(color), luminance(background)) + .05);
+      assert.ok(contrast >= 4.5, selection + ': ' + contrast);
+    }
   });
 
   await test('cada folha escura só vale na tela, sob o tema escuro', () => {
@@ -83,15 +135,24 @@ const PLAIN = ['acesso', 'canal', 'entrar', 'formularios', 'mapa'];
     assert.match(theme, /:root\[data-theme=dark\]\{\n color-scheme:dark;/);
     assert.match(theme, /@media print\{\n :root\[data-theme=dark\]\{\n {2}color-scheme:light;/);
     // A página institucional mantém a paleta própria.
-    assert.match(read('app/public-home.tsx'), /document\.documentElement\.dataset\.theme='light'/);
+    assert.match(read('app/public-home-theme.ts'), /document\.documentElement\.dataset\.theme='light'/);
     assert.match(theme, /body:has\(\[data-home-root\]\) \.theme-toggle-floating/);
   });
 
   await test('toda tela interna tem o layout da estrutura; as externas não', () => {
-    for (const route of FRAMED) assert.match(read(`app/${route}/layout.tsx`), /export \{default\} from '\.\.\/components\/frame-layout';/, route);
+    for (const route of FRAMED) {
+      const operational=['imoveis','ocupacao','servicos-laudos','solicitacoes'].includes(route);
+      const expected=operational?'operational-pdf-layout':'frame-layout';
+      assert.ok(read(`app/${route}/layout.tsx`).includes(`export {default} from '../components/${expected}';`),route);
+    }
+    assert.match(read('app/components/operational-pdf-layout.tsx'), /import FrameLayout from '\.\/frame-layout'/);
+    assert.match(read('app/components/operational-pdf-layout.tsx'), /<FrameLayout><div className="operational-pdf-skin">\{children\}<\/div><\/FrameLayout>/);
     for (const route of PLAIN) assert.ok(!fs.existsSync(path.join(root, `app/${route}/layout.tsx`)), route);
+    // A recuperação de produção fica fora do frame e mantém o acesso exclusivo do proprietário.
+    assert.ok(!fs.existsSync(path.join(root, 'app/migracao/layout.tsx')));
+    assert.match(read('app/migracao/page.tsx'), /await requireOwnerUser\('\/migracao'\)/);
     // Nenhuma pasta de rota interna ficou de fora.
-    const routes = fs.readdirSync(path.join(root, 'app'), {withFileTypes: true}).filter(entry => entry.isDirectory() && !['api', 'components', ...FRAMED, ...PLAIN].includes(entry.name)).map(entry => entry.name);
+    const routes = fs.readdirSync(path.join(root, 'app'), {withFileTypes: true}).filter(entry => entry.isDirectory() && !['api', 'components', 'migracao', ...FRAMED, ...PLAIN].includes(entry.name)).map(entry => entry.name);
     assert.deepEqual(routes, []);
   });
 
@@ -117,6 +178,18 @@ const PLAIN = ['acesso', 'canal', 'entrar', 'formularios', 'mapa'];
     for (const [pathname, target] of Object.entries(cases)) assert.equal(menuTarget(pathname), target, pathname);
     const source = read('app/components/hub-navigation.tsx');
     for (const href of ['/hoje', '/centrais', '/ordens', '/limpeza', '/servicos-laudos', '/solicitacoes', '/whatsapp', '/entregas', '/gestao-a-vista', '/imoveis', '/ocupacao', '/mobilizacoes', '/cadastros']) assert.match(source, new RegExp(`<NavLink [^>]*href="${href}"`), href);
+    assert.match(source, /href="https:\/\/lavanderia\.example\.invalid" target="_blank" rel="noopener noreferrer"/);
+  });
+
+  await test('o menu administrativo mantém os acessos conforme as permissões do operador', () => {
+    const {renderToStaticMarkup} = require('react-dom/server');
+    const {AdminMenuLinks} = load('app/components/admin-menu.tsx', {'lucide-react': new Proxy({}, {get: () => () => null})});
+    const render = props => renderToStaticMarkup(React.createElement(AdminMenuLinks, props));
+    const administrator = render({canManageAccess: true, canManageCatalog: true});
+    for (const href of ['/equipe', '/configuracoes', '/cadastros', '/imoveis/importar', '/arquivados', '/hoje']) assert.ok(administrator.includes(`href="${href}"`), href);
+    const regional = render({canManageAccess: false, canManageCatalog: false, compact: true});
+    assert.match(regional, /href="\/arquivados"/);
+    for (const href of ['/equipe', '/configuracoes', '/cadastros', '/imoveis/importar', '/hoje']) assert.ok(!regional.includes(`href="${href}"`), href);
   });
 
   console.log(JSON.stringify({passed: report.filter(item => item[1]).length, total: report.length}));

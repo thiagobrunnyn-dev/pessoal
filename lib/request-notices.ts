@@ -57,7 +57,7 @@ export type RequestNoticeItem = {
 };
 
 // ------------------------------------------------------------------ WhatsApp number
-export const WHATSAPP_INVALID = 'Confira o WhatsApp informado: use DDD e número, como (91) 98888-7777.';
+export const WHATSAPP_INVALID = 'Confira o WhatsApp informado. Use o DDD brasileiro ou +595 seguido do celular paraguaio, sem o zero inicial.';
 export const WHATSAPP_CONSENT_REQUIRED = 'Para receber os avisos no WhatsApp, marque a autorização. Se preferir não receber, deixe o WhatsApp em branco.';
 
 const AREA_CODES = new Set([
@@ -65,17 +65,23 @@ const AREA_CODES = new Set([
   51, 53, 54, 55, 61, 62, 63, 64, 65, 66, 67, 68, 69, 71, 73, 74, 75, 77, 79, 81, 82, 83, 84, 85, 86, 87, 88, 89,
   91, 92, 93, 94, 95, 96, 97, 98, 99,
 ].map(String));
-const NORMALIZED_NUMBER = /^55\d{10,11}$/;
+const PARAGUAY_MOBILE = /^5959[2-9]\d{7}$/;
+const BRAZIL_NUMBER = /^55\d{10,11}$/;
+
+/** Form payloads keep the explicit country prefix for Paraguay. */
+export function whatsappForSubmission(number: string): string {
+  return PARAGUAY_MOBILE.test(number) ? '+' + number : number;
+}
 
 /**
- * Normalises a Brazilian number to `55` + area code + number. Accepts masks, spaces, `+55` and a
- * leading zero before the area code. Returns null for anything else: other countries, a missing
- * area code, or a nine-digit number that does not start with 9.
+ * Requires +595 for Paraguayan mobile numbers. Normalises a Brazilian number to `55` + area code + number. Accepts masks, spaces, `+55` and a
+ * leading zero before the area code. Returns null when the number does not match either format.
  */
 export function normalizeWhatsapp(value: string): string | null {
   const raw = value.trim();
   if (!raw || raw.length > 32 || !/^\+?[\d\s().-]+$/.test(raw)) return null;
   let digits = raw.replace(/\D/g, '');
+  if (raw.startsWith('+595')) return PARAGUAY_MOBILE.test(digits) ? digits : null;
   if (raw.startsWith('+')) {
     if (!digits.startsWith('55')) return null;
     digits = digits.slice(2);
@@ -108,7 +114,7 @@ export function readNoticeContact(whatsapp: unknown, consent: unknown): NoticeCo
 
 /** The number a stored form payload authorised for notices, or null. */
 export function consentedWhatsapp(values: {whatsapp?: unknown; whatsapp_consent?: unknown}): string | null {
-  return values.whatsapp_consent === true && typeof values.whatsapp === 'string' && NORMALIZED_NUMBER.test(values.whatsapp) ? values.whatsapp : null;
+  return values.whatsapp_consent === true && typeof values.whatsapp === 'string' && (BRAZIL_NUMBER.test(values.whatsapp) || PARAGUAY_MOBILE.test(values.whatsapp)) ? values.whatsapp : null;
 }
 
 /** WhatsApp chat id of a normalised number, in the format the WAHA uses for a person. */
@@ -120,6 +126,7 @@ export function whatsappJid(number: string): string {
 export function maskWhatsapp(value: unknown): string {
   if (typeof value !== 'string') return '';
   const digits = value.replace(/@.*$/, '').replace(/\D/g, '');
+  if (PARAGUAY_MOBILE.test(digits)) return '•••••-' + digits.slice(-4);
   const national = digits.length > 11 && digits.startsWith('55') ? digits.slice(2) : digits;
   if (national.length === 10 || national.length === 11) {
     return '(••) ' + '•'.repeat(national.length - 6) + '-' + national.slice(-4);
