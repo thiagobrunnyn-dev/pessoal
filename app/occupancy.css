@@ -222,3 +222,41 @@
 .occ-summary--property{grid-template-columns:minmax(0,1fr)}
 .occ-stat--occupancy>strong{font-size:clamp(1.125rem,4.7vw,1.75rem);overflow-wrap:normal}
 .occ-stat--occupancy>span{font-size:.875rem}
+
+.occ-vacancy-panel{margin-bottom:16px}
+.occ-vacancy-totals,.occ-vacancy-beds{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));
+  gap:12px;
+  margin:16px 0;
+  padding:0;
+}
+.occ-vacancy-totals>div,.occ-vacancy-beds>li{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:8px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:12px;
+  min-width:0;
+}
+.occ-vacancy-totals dt{color:var(--muted);font-size:.875rem}
+.occ-vacancy-totals dd{margin:0;font-size:1.375rem;font-weight:700}
+.occ-vacancy-beds{grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));list-style:none}
+.occ-vacancy-bed-heading{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%}
+.occ-vacancy-occupant{display:flex;align-items:center;gap:8px;max-width:100%;min-width:0;overflow-wrap:anywhere}
+.occ-vacancy-occupant .occ-guest-avatar{width:36px;height:36px;flex-basis:36px}
+.occ-vacancy-occupant strong,.occ-vacancy-occupant small{display:block}
+.occ-vacancy-occupant small{color:var(--muted)}
+.occ-vacancy-beds .button{min-height:44px;white-space:normal;text-align:left}
+.occ-vacancy-panel .field{max-width:420px}
+.lodging-action-panel{margin-bottom:16px}
+.lodging-action-panel summary{cursor:pointer;font-weight:650}
+.lodging-action-panel fieldset{min-width:0}
+.lodging-action-panel .correction-fields{margin-top:12px}
+.lodging-occurrence{margin-top:12px;overflow-wrap:anywhere}
+.lodging-occurrence>h3{margin:0 0 8px}
+.lodging-occurrence>p{margin:8px 0}
+.lodging-occurrence>details{margin-top:12px}
+.lodging-evidence-links{display:flex;flex-wrap:wrap;gap:10px 20px;padding-left:20px}

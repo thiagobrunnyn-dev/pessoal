@@ -21,4 +21,4 @@ export function middleware(request:NextRequest){
   if(page)response.headers.set('Content-Security-Policy',frames.contentSecurityPolicy);
   return response;
 }
-export const config={matcher:['/','/hoje','/acesso','/equipe','/pessoas','/cadastros','/prestadores','/servicos-laudos','/solicitacoes','/canal/:path*','/formularios/:path*','/veiculos','/arquivados','/entregas','/ocupacao','/mobilizacoes','/ordens','/centrais','/equipamentos/:path*','/imoveis/:path*','/limpeza/:path*','/api/:path*','/configuracoes/:path*','/mapa/editor','/entrar','/hospedes','/gestao-a-vista','/whatsapp']};
+export const config={matcher:['/','/hoje','/acesso','/equipe','/pessoas','/cadastros','/prestadores','/servicos-laudos','/solicitacoes','/canal/:path*','/formularios/:path*','/veiculos','/arquivados','/entregas','/ocupacao','/mobilizacoes','/ordens','/centrais','/equipamentos/:path*','/imoveis/:path*','/limpeza/:path*','/api/:path*','/configuracoes/:path*','/mapa/editor','/entrar','/hospedes','/gestao-a-vista','/whatsapp','/hospedagem/cliente']};

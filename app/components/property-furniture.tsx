@@ -1,11 +1,12 @@
 'use client';
 import {PdfInventoryProposals,type PdfProposal} from './property-pdf-imports';
 import PhotoFileControls from './photo-file-controls';
+import LodgingInventoryPanel from './lodging-inventory-panel';
 
 import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {Camera, ImageIcon, Pencil, RefreshCw, X} from 'lucide-react';
-import {MOBILIZATION_STAGES, type MobilizationStage} from '../../lib/mobilizations';
+import {MOBILIZATION_STAGES, type MobilizationEnvironment, type MobilizationStage} from '../../lib/mobilizations';
 import FurnitureStructureDialog from './property-furniture-editor';
 import {assertFurnitureSaved, furnitureEndpoint, furnitureMessage as message, readFurniture as get, type Furniture, type FurnitureItem, type FurnitureResponse, type FurnitureSource} from './property-furniture-types';
 import {prepareMobilizationPhoto} from '../mobilization-form';
@@ -20,6 +21,7 @@ const when = (value: string) => new Date(value).toLocaleString('pt-BR', {timeZon
 const photoUrl = (id: string, furniture: Furniture) => (furniture.source_kind === 'property' ? '/api/property-furniture-photos/' : '/api/mobilization-photos/') + encodeURIComponent(id);
 const sourceUrl = (id: string) => '/mobilizacoes?id=' + encodeURIComponent(id);
 const sourceLabel = (source: FurnitureSource) => `${source.client_name} · ${source.cost_center_name} · ${date(source.created_at)} · ${stageLabel(source.stage)} · MOB ${source.id.slice(0, 8).toUpperCase()}`;
+const environmentCategories:Record<NonNullable<MobilizationEnvironment['level']>,string>={staff:'Staff',tecnico:'Técnico',encarregado:'Encarregado',operacional:'Operacional'};
 export function furnitureShortfall(item: Pick<FurnitureItem, 'planned' | 'checked' | 'applicability'>): number | null {
   return item.applicability==='not_applicable'||item.planned == null || item.checked == null ? null : Math.max(0, item.planned - item.checked);
 }
@@ -27,7 +29,7 @@ export function furnitureShortfall(item: Pick<FurnitureItem, 'planned' | 'checke
 export default function PropertyFurniture({propertyId}: {propertyId: string}) {
   return <FurnitureForProperty key={propertyId} propertyId={propertyId}/>;
 }
-function FurnitureForProperty({propertyId}: {propertyId: string}) {
+export function FurnitureForProperty({propertyId}: {propertyId: string}) {
   const [data, setData] = useState<FurnitureResponse | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
@@ -58,9 +60,9 @@ function FurnitureForProperty({propertyId}: {propertyId: string}) {
   const furniture = data?.furniture;
   const source = data?.sources.find(row => row.id === furniture?.id);
   const groups = furniture ? [
-    ...furniture.environments.map(environment => ({id: environment.id, label: environment.label, items: furniture.equipment.filter(item => item.environment_id === environment.id)})),
-    {id: 'general', label: 'Geral do imóvel', items: furniture.equipment.filter(item => !item.environment_id)},
-    {id: 'unassigned', label: 'Ambiente não localizado nesta versão', items: furniture.equipment.filter(item => item.environment_id && !furniture.environments.some(environment => environment.id === item.environment_id))},
+    ...furniture.environments.map(environment => ({id: environment.id, label: environment.label, category: environment.kind==='bedroom'&&environment.level ? environmentCategories[environment.level] : null, items: furniture.equipment.filter(item => item.environment_id === environment.id)})),
+    {id: 'general', label: 'Geral do imóvel', category:null, items: furniture.equipment.filter(item => !item.environment_id)},
+    {id: 'unassigned', label: 'Ambiente não localizado nesta versão', category:null, items: furniture.equipment.filter(item => item.environment_id && !furniture.environments.some(environment => environment.id === item.environment_id))},
   ].filter(group => group.items.length || furniture.environments.some(environment => environment.id === group.id)) : [];
   return <section className="panel property-furniture" aria-labelledby={'furniture-title-' + propertyId}>
     <div className="pf-heading"><div><h2 id={'furniture-title-' + propertyId}>Mobília do imóvel</h2><p className="muted">Ambientes, móveis e equipamentos cadastrados para este imóvel.</p></div><button type="button" className="button secondary pf-compact" disabled={loading || editingList || !!editing || !!gallery} onClick={() => void load(selectedId, true)} aria-label="Atualizar lista de mobília"><RefreshCw size={17}/><span>Atualizar</span></button></div>
@@ -73,15 +75,16 @@ function FurnitureForProperty({propertyId}: {propertyId: string}) {
     {!loading && !error && !furniture && data?.sources.length === 0 && <div className="pf-empty"><h3>Nenhuma lista de mobília cadastrada</h3><p>Adicione os ambientes, móveis e equipamentos aqui na ficha.</p><div className="pf-standard-actions"><button type="button" className="button secondary" onClick={() => {setStandardList(false);setEditingList(true);}}>Cadastrar mobília</button><button type="button" className="button" onClick={()=>{setStandardList(true);setEditingList(true);}}>Aplicar lista padrão</button></div></div>}
     {!loading && !!data?.sources.length && !furniture && !error && <p className="pf-empty">Selecione uma mobilização acima para abrir a lista de mobília.</p>}
     {furniture && <>
-      <div className="pf-source-context"><p className="muted">{furniture.source_kind === 'property' ? 'Lista vinculada ao imóvel' : `${furniture.client_name} · ${furniture.cost_center_name}${source ? ' · ' + date(source.created_at) : ''} · ${stageLabel(furniture.stage)}`}<span>Versão {furniture.version}</span></p><button type="button" className="text-button pf-compact" disabled={loading || furniture.can_edit === false} onClick={() => {setStandardList(false);setEditingList(true);}} aria-label="Editar lista de mobília deste imóvel"><Pencil size={16}/>Editar lista</button></div>
+      <div className="pf-source-context"><p className="muted">{furniture.source_kind === 'property' ? 'Lista vinculada ao imóvel' : `${furniture.client_name} · ${furniture.cost_center_name}${source ? ' · ' + date(source.created_at) : ''} · ${stageLabel(furniture.stage)}`}<span>Versão da lista {furniture.version}</span></p><button type="button" className="text-button pf-compact" disabled={loading || furniture.can_edit === false} onClick={() => {setStandardList(false);setEditingList(true);}} aria-label="Editar lista de mobília deste imóvel"><Pencil size={16}/>Editar lista</button></div>
+      {furniture.can_edit!==false&&<LodgingInventoryPanel key={furniture.id+':'+furniture.version} propertyId={propertyId} sourceVersion={furniture.id+':'+furniture.version} items={furniture.equipment}/>}
       {furniture.can_edit === false && <p className="today-alert">A origem desta lista precisa de revisão pela gestão antes de novas alterações.</p>}
       <button type="button" className="button secondary pf-compact" disabled={loading||furniture.can_edit===false} onClick={()=>{setStandardList(true);setEditingList(true);}}>Aplicar lista padrão</button>
       <p className="pf-help muted">As quantidades e a condição são declaradas pela equipe. Em branco significa não informado.</p>
       {!furniture.equipment.length && <div className="pf-empty"><p>Esta lista ainda não tem móveis ou equipamentos informados.</p><button type="button" className="text-button pf-compact" disabled={loading || furniture.can_edit === false} onClick={() => setEditingList(true)}>Adicionar ambientes e itens</button></div>}
-      {groups.map(group => <section className="pf-environment" key={group.id}><h3>{group.label}</h3>{!group.items.length && <p className="pf-help muted">Nenhum item informado neste ambiente.</p>}<div className="pf-items">{group.items.map(item => {
+      {groups.map(group => <section className="pf-environment" key={group.id}><h3>{group.label}</h3>{group.category&&<p className="pf-help muted">Categoria do quarto: {group.category}</p>}{!group.items.length && <p className="pf-help muted">Nenhum item informado neste ambiente.</p>}<div className="pf-items">{group.items.map(item => {
         const missing = furnitureShortfall(item);
         return <article className="pf-item" key={item.id}><div className="pf-item-top"><h4>{item.label}</h4><div className="pf-item-actions"><button type="button" className="text-button pf-compact" disabled={loading || furniture.can_edit === false} onClick={() => setEditing(item)} aria-label={'Editar quantidades, condição e fotos de ' + item.label}><Pencil size={17}/><span>Editar item</span></button></div></div>
-          <dl className="pf-quantities"><div><dt>Necessário</dt><dd>{item.planned ?? 'Não informado'}</dd></div><div><dt>Disponível informado</dt><dd>{item.checked ?? 'Não informado'}</dd></div><div><dt>Falta</dt><dd className={missing !== null && missing > 0 ? 'pf-missing' : ''}>{item.applicability==='not_applicable'?'Não se aplica':missing === null ? 'Ainda não calculada' : missing}</dd></div></dl>
+          <dl className="pf-quantities"><div><dt>Previsto</dt><dd>{item.planned ?? 'Não informado'}</dd></div><div><dt>Conferido</dt><dd>{item.checked ?? 'Não informado'}</dd></div><div><dt>Faltante</dt><dd className={missing !== null && missing > 0 ? 'pf-missing' : ''}>{item.applicability==='not_applicable'?'Não se aplica':missing === null ? 'Ainda não calculada' : missing}</dd></div></dl>
           <p className="pf-condition"><strong>Aplicação:</strong> {item.applicability==='not_applicable'?'Não se aplica':item.applicability==='applicable'?'Aplicável':'Não informada'}</p>{item.specification&&<p className="pf-condition"><strong>Especificação:</strong> {item.specification}</p>}<p className="pf-condition"><strong>Condição informada:</strong> {item.condition?.trim() || 'Não informada'}</p>{item.note && <p className="pf-note">{item.note}</p>}
           <button type="button" className="text-button pf-compact pf-photo-link" disabled={loading} onClick={() => setGallery(item)} aria-label={'Ver fotos de ' + item.label}><ImageIcon size={16}/>{item.photo_count ? `${item.photo_count} foto${item.photo_count === 1 ? '' : 's'} do item` : 'Nenhuma foto do item'}</button>
         </article>;

@@ -3,7 +3,7 @@ import type {OccupancyDetail, OccupancyMetrics, OccupancyPropertySummary, Occupa
 export type OccupancyEntry =
   | {action: 'room_create'}
   | {action: 'room_update'; room: OccupancyRoom}
-  | {action: 'check_in'; room: OccupancyRoom}
+  | {action: 'check_in'; room: OccupancyRoom; slot?: number}
   | {action: 'edit_check_in'; stay: OccupancyStay}
   | {action: 'check_out'; stay: OccupancyStay}
   | {action: 'plan_checkout'; stay: OccupancyStay};
@@ -32,7 +32,11 @@ export function occupancyTotals(properties: OccupancyPropertySummary[]): Occupan
   };
 }
 
-export function occupancySlots(room: OccupancyRoom, stays: OccupancyStay[]): number[] {
+export function occupancySlots(room: OccupancyRoom, stays: OccupancyStay[], vacancies?: OccupancyDetail['vacancies']): number[] {
+  if (vacancies) {
+    return vacancies.rooms.find(item => item.id === room.id)?.beds
+      ?.filter(bed => bed.status === 'available').map(bed => bed.slot_number) ?? [];
+  }
   if (room.capacity === null || !room.capacity_confirmed || !Number.isInteger(room.capacity) || room.capacity < 0 || room.capacity > 200) return [];
   const occupied = new Set(stays.filter(stay => stay.room_id === room.id && stay.exit_on === null).map(stay => stay.slot_number));
   // The API may cap long lists. Never infer a free slot from an incomplete roster.
@@ -43,7 +47,7 @@ export function occupancySlots(room: OccupancyRoom, stays: OccupancyStay[]): num
 export function makeOccupancyDraft(entry: OccupancyEntry, today: string): OccupancyDraft {
   const room = entry.action === 'room_update' ? entry.room : null;
   return {name: room?.name ?? '', capacity: room?.capacity == null ? '' : String(room.capacity), capacityConfirmed: false,
-    personId: '', slot: '', shift: '', entryOn: entry.action === 'edit_check_in' ? entry.stay.entry_on || '' : '', entryUnknown: false, exitOn: today, plannedExitOn: 'stay' in entry ? entry.stay.planned_exit_on || '' : '', confirmed: false};
+    personId: '', slot: entry.action === 'check_in' && entry.slot ? String(entry.slot) : '', shift: '', entryOn: entry.action === 'edit_check_in' ? entry.stay.entry_on || '' : '', entryUnknown: false, exitOn: today, plannedExitOn: 'stay' in entry ? entry.stay.planned_exit_on || '' : '', confirmed: false};
 }
 
 function validDate(value: string): boolean {
@@ -71,7 +75,7 @@ export function occupancyDraftIssue(entry: OccupancyEntry, draft: OccupancyDraft
   if (entry.action === 'check_in') {
     if (!entry.room.capacity_confirmed || entry.room.capacity === null) return 'Confirme a capacidade do quarto antes de registrar uma entrada.';
     if (!data.people.some(person => person.id === draft.personId)) return 'Selecione um hóspede ativo do cadastro.';
-    if (!/^\d+$/.test(draft.slot) || !occupancySlots(entry.room, data.stays).includes(Number(draft.slot))) return 'Selecione uma vaga disponível neste quarto.';
+    if (!/^\d+$/.test(draft.slot) || !occupancySlots(entry.room, data.stays, data.vacancies).includes(Number(draft.slot))) return 'Selecione uma vaga disponível neste quarto.';
     if (!draft.entryUnknown && (!validDate(draft.entryOn) || draft.entryOn > data.today)) return 'Informe uma data de entrada válida, até hoje.';
     if (draft.shift.trim().length > 80) return 'Use até 80 caracteres no turno.';
   }

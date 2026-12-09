@@ -1,0 +1,41 @@
+.lodging-gallery {
+  margin-top: 16px;
+  min-width: 0;
+  scroll-margin-top: 24px;
+}
+
+.lodging-gallery .section-heading { flex-wrap: wrap; gap: 8px 16px; }
+.lodging-gallery .section-heading p { margin: 6px 0 0; }
+.lodging-gallery .text-button, .lodging-gallery .button { min-height: 44px; }
+.lodging-gallery-empty { margin: 14px 0 0; }
+
+.lodging-gallery-group { margin: 18px 0; }
+.lodging-gallery-group h3 { font-size: 16px; margin: 0 0 9px; overflow-wrap: anywhere; }
+.lodging-gallery-group ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lodging-gallery-group li {
+  border: 1px solid var(--hub-line);
+  background-color: var(--hub-surface-2);
+  border-radius: 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+.lodging-gallery-group a { display: block; }
+.lodging-gallery-group a:focus-visible { outline-offset: -3px; }
+.lodging-gallery-group img { display: block; width: 100%; height: 140px; object-fit: contain; }
+.lodging-gallery-group time { display: block; padding: 9px; font-size: 12px; color: var(--hub-muted); }
+
+.lodging-gallery-form { margin-top: 12px; }
+.lodging-gallery-form fieldset { border: 1px solid var(--hub-line); border-radius: 10px; min-width: 0; padding: 14px; }
+.lodging-gallery-form legend { padding: 0 4px; font-weight: 600; }
+.lodging-gallery-form .field { margin: 0 0 10px; max-width: 480px; }
+.lodging-gallery-form input { min-height: 44px; font-size: 16px; }
+.lodging-gallery-form .photo-file-controls, .lodging-gallery-form .form-actions { flex-wrap: wrap; }
+.lodging-gallery-form small { display: block; margin-top: 8px; }
+.lodging-gallery-preview { display: block; max-width: min(100%, 360px); max-height: 230px; margin-top: 10px; border-radius: 8px; object-fit: contain; }

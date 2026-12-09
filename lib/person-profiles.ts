@@ -2,7 +2,7 @@ import {all,first,db,bucket} from './maintenance';
 import {canAdminister,operatorGuard,recheckOperator,type Operator} from './app-access';
 import {SITE_OWNER_ID} from './owner-access';
 import {isRegionalRequest,REGIONAL_EMAIL} from './regional-access';
-import {isRegionalMember} from './member-roles';
+import {isRegionalMember,LODGING_CLIENT_ROLE} from './member-roles';
 import {BRAZIL_STATES} from './brazil-states';
 import {RequestError} from './http-security';
 import {sanitizePhoto} from './photo-privacy';
@@ -70,7 +70,7 @@ export async function personDirectory(op:Operator,guests=false){
  const [rows,supervisors,members,catalog]=await Promise.all([
   all('SELECT p.id,p.control_number,p.directory,p.name_pending,p.display_name,p.job_title,p.state_code,p.city,p.client_id,p.cost_center_id,p.supervisor_profile_id,p.supervisor_account_user_id,p.app_member_user_id,p.current_photo_asset_id,p.status,p.revision,p.created_at,p.updated_at,c.id visible_client_id,c.name visible_client_name,c.entity_type visible_client_type,c.archived_at client_archived_at,cc.id visible_center_id,cc.name visible_center_name,cc.archived_at center_archived_at FROM person_profiles p LEFT JOIN clients c ON c.id=p.client_id AND c.owner_id=p.owner_id LEFT JOIN cost_centers cc ON cc.id=p.cost_center_id AND cc.owner_id=p.owner_id AND cc.client_id=p.client_id WHERE p.owner_id=? AND p.directory '+(guests?'=':'<>')+" 'guest' ORDER BY p.display_name,p.id",op.ownerId),
   all("SELECT id,display_name,state_code,revision FROM person_profiles WHERE owner_id=? AND status='active' AND directory<>'guest' ORDER BY display_name,id",op.ownerId),
-  canLink?all("SELECT user_id,display_name,role FROM app_members WHERE status='active' ORDER BY display_name,user_id"):Promise.resolve(null),
+  canLink?all("SELECT user_id,display_name,role FROM app_members WHERE status='active' AND role<>? ORDER BY display_name,user_id",LODGING_CLIENT_ROLE):Promise.resolve(null),
   clientCatalog(op.ownerId)
  ]);
  const supervisor_choices=await supervisorOptions(rows);
@@ -203,7 +203,7 @@ export async function savePersonProfile(op:Operator,form:FormData,context?:{gues
  if(accountChanged&&next.app_member_user_id){
   if(!canLink)throw new RequestError('Somente administradores podem vincular uma conta.',403);
   if(next.app_member_user_id!==SITE_OWNER_ID){
-   const member=await first("SELECT user_id,email,role,revision FROM app_members WHERE user_id=? AND status='active'",next.app_member_user_id);
+   const member=await first("SELECT user_id,email,role,revision FROM app_members WHERE user_id=? AND status='active' AND role<>?",next.app_member_user_id,LODGING_CLIENT_ROLE);
    if(!member)throw new RequestError('Selecione o ID exato de uma conta ativa.');
    guards.push("EXISTS(SELECT 1 FROM app_members WHERE user_id=? AND revision=? AND email=? AND role=? AND status='active')");guardArgs.push(member.user_id,member.revision,member.email,member.role);
    if(isRegionalMember(member.user_id,member.email,member.role,REGIONAL_EMAIL)){

@@ -5,13 +5,14 @@ import {notFound,redirect} from 'next/navigation';
 import {SITE_OWNER_ID} from './owner-access';
 import {first} from './maintenance';
 import {RequestError} from './http-security';
-import {isMemberRole, isSupabaseMemberId, MEMBER_ROLES, SUPABASE_MEMBER_SQL} from './member-roles';
+import {isMemberRole, isSupabaseMemberId, LODGING_CLIENT_ROLE, MEMBER_ROLES, SUPABASE_OPERATOR_SQL} from './member-roles';
 export const MEMBER_INVITATIONS=[{email:'gerente@example.invalid',name:'Gerente de exemplo',title:'Gerente geral',role:'general_manager'},{email:'manutencao@example.invalid',name:'Encarregado de exemplo',title:'Encarregado de manutenção',role:'maintenance_lead'},{email:'administrativo@example.invalid',name:'Analista de exemplo',title:'Analista administrativo',role:'administrative_analyst'}] as const;
 export const invitationFor=(email:string)=>MEMBER_INVITATIONS.find(x=>x.email===email.trim().toLowerCase());
 export type Operator={actor:ChatGPTUser;ownerId:string;role:'owner'|'admin'|'operator';title:string;revision:number;integrationId?:string};
-const memberScope='('+[...MEMBER_INVITATIONS.map(()=>'(email=? AND role=?)'),'('+SUPABASE_MEMBER_SQL+')'].join(' OR ')+')';
+const memberScope='('+[...MEMBER_INVITATIONS.map(()=>'(email=? AND role=?)'),'('+SUPABASE_OPERATOR_SQL+')'].join(' OR ')+')';
 const memberScopeArgs=MEMBER_INVITATIONS.flatMap(x=>[x.email,x.role]);
-export function memberTitle(member: {userId: string; email: string; role: string}) {
+export function memberTitle(member: {userId: string; email: string; role: string}, allowLodgingClient = false) {
+  if (member.role === LODGING_CLIENT_ROLE && !allowLodgingClient) return null;
   if (isSupabaseMemberId(member.userId) && isMemberRole(member.role)) return MEMBER_ROLES[member.role];
   const invitation = invitationFor(member.email);
   return invitation?.role === member.role ? invitation.title : null;

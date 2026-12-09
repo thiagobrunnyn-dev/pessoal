@@ -2,11 +2,13 @@ import {makeLodgingReport,type LodgingReportStay} from './lodging-report';
 import type {Operator} from './app-access';
 import {boundedJson,requireSameOrigin,RequestError} from './http-security';
 import {occupancyMetrics,type OccupancyPropertySummary,type OccupancyRoom,type OccupancyStay,type OccupancyPerson} from './occupancy';
+import {blockedVacancyClaims,buildVacancyOverview,type VacancyBlock,type VacancyClaim} from './occupancy-vacancies';
 
 type Guard={sql:string;args:unknown[]};
 export type OccupancyDependencies={getOperator:()=>Promise<Operator|null>;recheckOperator:(op:Operator)=>Promise<void>;operatorGuard:(op:Operator)=>Guard;first:<T>(sql:string,...args:unknown[])=>Promise<T|null>;all:<T>(sql:string,...args:unknown[])=>Promise<T[]>;db:()=>D1Database;noCache:Record<string,string>;now?:()=>Date};
 type Property=Omit<OccupancyPropertySummary,keyof ReturnType<typeof occupancyMetrics>>&{scope_version:number};
-type Room=Omit<OccupancyRoom,'capacity_confirmed'|'available_count'|'scope_changed'>&{owner_id:string;capacity_confirmed:number;scope_version:number;state_code:string|null;worksite_id:string|null};
+type Room=Omit<OccupancyRoom,'capacity_confirmed'|'available_count'|'scope_changed'>&{owner_id:string;capacity_confirmed:number;scope_version:number;state_code:string|null;worksite_id:string|null;active_bed_stays?:string};
+type ActiveBedStay = VacancyClaim & {stay_id:string};
 type Stay=Omit<OccupancyStay,'scope_changed'|'recorded_at'>&{owner_id:string;scope_version:number;created_at:string};
 type SavedEvent={id:string;property_id:string;room_id:string;stay_id:string|null;revision:number;request_fingerprint:string;scope_version:number};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -24,7 +26,30 @@ function changed(row:{scope_version:number;state_code:string|null;worksite_id:st
 function roomDto(r:Room,p:Property):OccupancyRoom{return {id:r.id,property_id:r.property_id,name:r.name,capacity:r.capacity,capacity_confirmed:r.capacity_confirmed===1,revision:r.revision,occupied_count:r.occupied_count,available_count:r.capacity===null||r.capacity_confirmed!==1?null:r.capacity-r.occupied_count,scope_changed:changed(r,p),photo_asset_id:p.archived_at||changed(r,p)?null:r.photo_asset_id??null};}
 function stayDto(s:Stay,p:Property):OccupancyStay{return {id:s.id,property_id:s.property_id,room_id:s.room_id,room_name:s.room_name,slot_number:s.slot_number,person_profile_id:s.person_profile_id,person_name:s.person_name,person_title:s.person_title,shift:s.shift,entry_on:s.entry_on,recorded_at:s.created_at,exit_on:s.exit_on,planned_exit_on:s.planned_exit_on,client_id:s.client_id,client_name:s.client_name,cost_center_id:s.cost_center_id,cost_center_name:s.cost_center_name,assignment_captured_at:s.assignment_captured_at,assignment_unavailable:!!s.assignment_unavailable,revision:s.revision,state_code:s.state_code,worksite_id:s.worksite_id,scope_changed:changed(s,p)};}
 const propertySql='SELECT p.id,p.control_number,p.name,p.address,p.state_code,p.worksite_id,p.revision,p.archived_at,c.name worksite_name,COALESCE(o.version,0) scope_version FROM properties p LEFT JOIN cost_centers c ON c.id=p.worksite_id AND c.owner_id=p.owner_id LEFT JOIN occupancy_property_scopes o ON o.property_id=p.id';
-const roomSql='SELECT r.*,(SELECT a.asset_id FROM occupancy_room_photos a WHERE a.room_id=r.id AND a.owner_id=r.owner_id AND a.property_id=r.property_id AND a.scope_version=r.scope_version AND a.state_code IS r.state_code AND a.worksite_id IS r.worksite_id) photo_asset_id,(SELECT count(*) FROM occupancy_stays s WHERE s.room_id=r.id AND s.owner_id=r.owner_id AND s.exit_on IS NULL) occupied_count FROM occupancy_rooms r';
+const roomProjection='SELECT r.*,(SELECT a.asset_id FROM occupancy_room_photos a WHERE a.room_id=r.id AND a.owner_id=r.owner_id AND a.property_id=r.property_id AND a.scope_version=r.scope_version AND a.state_code IS r.state_code AND a.worksite_id IS r.worksite_id) photo_asset_id,(SELECT count(*) FROM occupancy_stays s WHERE s.room_id=r.id AND s.owner_id=r.owner_id AND s.exit_on IS NULL) occupied_count';
+const roomSql=roomProjection+' FROM occupancy_rooms r';
+// Counts and complete slot identities share one SQLite statement/snapshot. The historical
+// roster has a separate cap and must never be used to infer a free operational slot.
+const vacancyRoomSql="SELECT r.*,(SELECT a.asset_id FROM occupancy_room_photos a WHERE a.room_id=r.id AND a.owner_id=r.owner_id AND a.property_id=r.property_id AND a.scope_version=r.scope_version AND a.state_code IS r.state_code AND a.worksite_id IS r.worksite_id) photo_asset_id,count(s.id) occupied_count,json_group_array(json_array(s.slot_number,s.id)) FILTER (WHERE s.id IS NOT NULL) active_bed_stays FROM occupancy_rooms r LEFT JOIN occupancy_stays s ON s.room_id=r.id AND s.owner_id=r.owner_id AND s.exit_on IS NULL";
+function activeBedStays(rows:Room[]):ActiveBedStay[]{
+ return rows.flatMap(r=>{
+  const fail=()=>new RequestError('Não foi possível confirmar todas as vagas. Atualize a consulta.',503);
+  if(typeof r.active_bed_stays!=='string'||r.active_bed_stays.length>32768)throw fail();
+  let beds:unknown;
+  try{beds=JSON.parse(r.active_bed_stays);}catch{throw fail();}
+  if(!Array.isArray(beds)||beds.length>200||r.occupied_count!==beds.length||
+    r.capacity_confirmed===1&&(!Number.isInteger(r.capacity)||r.capacity===null||r.capacity<0||r.capacity>200))throw fail();
+  const slots=new Set<number>();
+  return beds.map(bed=>{
+   if(!Array.isArray(bed)||bed.length!==2)throw fail();
+   const [slot,stayId]=bed;
+   if(!Number.isInteger(slot)||slot<1||slot>200||slots.has(slot)||
+     r.capacity_confirmed===1&&r.capacity!==null&&slot>r.capacity||typeof stayId!=='string'||!stayId||stayId.length>128)throw fail();
+   slots.add(slot);
+   return {room_id:r.id,slot_number:slot,status:'occupied' as const,stay_id:stayId};
+  });
+ });
+}
 const propertyDto=(p:Property,rooms:OccupancyRoom[]):OccupancyPropertySummary=>({id:p.id,control_number:p.control_number,name:p.name,address:p.address,state_code:p.state_code,worksite_id:p.worksite_id,worksite_name:p.worksite_name,revision:p.revision,archived_at:p.archived_at,...occupancyMetrics(rooms)});
 
 export function createOccupancyApi(d:OccupancyDependencies){
@@ -40,8 +65,10 @@ export function createOccupancyApi(d:OccupancyDependencies){
  async function replay(e:SavedEvent,p:Property,op:Operator,hash:string){if(e.property_id!==p.id||e.request_fingerprint!==hash)throw new RequestError('Este formulário já foi utilizado com outros dados. Reabra para uma nova atualização.',409);if(e.scope_version!==p.scope_version||!await room(e.room_id,p,op)||(e.stay_id&&!await stay(e.stay_id,p,op)))throw new RequestError('Registro não encontrado no escopo atual.',404);await recheckProperty(p,op);return reply({id:e.stay_id??e.room_id,event_id:e.id,revision:e.revision,alreadySaved:true});}
  async function GET(request:Request){try{
   const op=await d.getOperator();if(!op)return deny();await assertScope(op);
-  const q=new URL(request.url).searchParams;for(const key of q.keys())if(!['property_id','room_id','stay_id','catalog','report','from','to','client_id','cost_center_id'].includes(key)||q.getAll(key).length!==1)throw new RequestError('Consulta inválida.');
+  const q=new URL(request.url).searchParams;for(const key of q.keys())if(!['property_id','room_id','stay_id','catalog','report','from','to','client_id','cost_center_id','vacancies'].includes(key)||q.getAll(key).length!==1)throw new RequestError('Consulta inválida.');
   const propertyId=q.has('property_id')?id(q.get('property_id')):null,roomId=q.has('room_id')?id(q.get('room_id')):null,stayId=q.has('stay_id')?id(q.get('stay_id')):null,today=todayAt(now());
+  const includeVacancies=q.has('vacancies');
+  if(includeVacancies&&(q.get('vacancies')!=='1'||!propertyId||[...q.keys()].some(key=>!['property_id','vacancies'].includes(key))))throw new RequestError('Consulte as vagas de um imóvel por vez.');
   if(q.has('report')){
    if(q.get('report')!=='nights'||roomId||stayId)throw new RequestError('Consulta inválida.');
    const from=calendarDay(q.get('from')),to=calendarDay(q.get('to'));
@@ -64,7 +91,7 @@ export function createOccupancyApi(d:OccupancyDependencies){
   if(roomId&&!await room(roomId,p,op))throw new RequestError('Quarto não encontrado neste imóvel.',404);
   if(stayId){const s=await stay(stayId,p,op);if(!s||(roomId&&s.room_id!==roomId))throw new RequestError('Ocupação não encontrada neste imóvel.',404);}
   const [rows,stays,people,pendingNames,residentPhotos]=await Promise.all([
-   d.all<Room>(roomSql+' WHERE r.property_id=? AND r.owner_id=? ORDER BY r.scope_version DESC,r.name,r.id',p.id,op.ownerId),
+   d.all<Room>((includeVacancies?vacancyRoomSql:roomSql)+' WHERE r.property_id=? AND r.owner_id=?'+(includeVacancies?' GROUP BY r.id':'')+' ORDER BY r.scope_version DESC,r.name,r.id',p.id,op.ownerId),
    d.all<Stay>('SELECT * FROM occupancy_stays WHERE property_id=? AND owner_id=?'+(roomId?' AND room_id=?':'')+(stayId?' AND id=?':'')+' ORDER BY (exit_on IS NULL) DESC,entry_on DESC,created_at DESC,id LIMIT 2001',p.id,op.ownerId,...(roomId?[roomId]:[]),...(stayId?[stayId]:[])),
    p.archived_at||!p.state_code?Promise.resolve([] as OccupancyPerson[]):d.all<OccupancyPerson>("SELECT id,display_name,job_title,revision,name_pending FROM person_profiles WHERE owner_id=? AND directory='guest' AND status='active' AND state_code=? ORDER BY display_name,id LIMIT 1001",op.ownerId,p.state_code),
    // Stay annotations are independent of which directory is offered for a new check-in.
@@ -73,7 +100,34 @@ export function createOccupancyApi(d:OccupancyDependencies){
    p.archived_at||!p.state_code?Promise.resolve([] as {id:string;photo_asset_id:string}[]):d.all<{id:string;photo_asset_id:string}>("SELECT DISTINCT p.id,p.current_photo_asset_id photo_asset_id FROM person_profiles p JOIN occupancy_stays s ON s.person_profile_id=p.id AND s.owner_id=p.owner_id WHERE p.owner_id=? AND p.directory='guest' AND p.status='active' AND p.state_code=? AND p.current_photo_asset_id IS NOT NULL AND s.property_id=? AND s.exit_on IS NULL AND s.state_code IS ? AND s.worksite_id IS ? AND s.scope_version=?",op.ownerId,p.state_code,p.id,p.state_code,p.worksite_id,p.scope_version),
   ]);
   const dtos=rows.map(r=>roomDto(r,p)),rooms=dtos.filter(r=>!r.scope_changed),historical_rooms=dtos.filter(r=>r.scope_changed);
-  await recheckProperty(p,op);return reply({property:propertyDto(p,rooms),rooms,historical_rooms,stays:stays.slice(0,2000).map(s=>({...stayDto(s,p),person_name_pending:pendingNames.some(person=>person.id===s.person_profile_id),person_photo_asset_id:s.exit_on===null&&!changed(s,p)?residentPhotos.find(person=>person.id===s.person_profile_id)?.photo_asset_id??null:null})),people:people.slice(0,1000),truncated:stays.length>2000||people.length>1000,today});
+  let vacancies;
+  let occupancySnapshot:Map<string,ActiveBedStay>|undefined;
+  if(includeVacancies){
+   const args=[op.ownerId,p.id,p.scope_version,p.state_code,p.worksite_id];
+   const [reserved,blocked]=await Promise.all([
+    d.db().prepare(`SELECT room_id,slot_number,'reserved' status FROM lodging_reservations
+      WHERE owner_id=? AND property_id=? AND scope_version=? AND state_code IS ? AND worksite_id IS ?
+        AND status='reserved' AND starts_on<=? AND ends_on>?`).bind(...args,today,today).all<VacancyClaim>(),
+    d.db().prepare(`SELECT room_id,slot_numbers FROM lodging_incidents
+      WHERE owner_id=? AND property_id=? AND scope_version=? AND state_code IS ? AND worksite_id IS ?
+        AND impedes=1 AND reviewed_at IS NULL`).bind(...args).all<VacancyBlock>(),
+   ]);
+   const active=activeBedStays(rows.filter(r=>!changed(r,p)));
+   occupancySnapshot=new Map(active.map(bed=>[bed.stay_id,bed]));
+   vacancies=buildVacancyOverview(rooms,[...active,
+    ...reserved.results,...blockedVacancyClaims(rooms,blocked.results)]);
+  }
+  const residentPhotoByPerson=new Map(residentPhotos.map(person=>[person.id,person.photo_asset_id]));
+  const namesToReview=new Set(pendingNames.map(person=>person.id));
+  const roster=stays.slice(0,2000).map(s=>{
+   const dto=stayDto(s,p);
+   const isCurrent=s.exit_on===null&&!dto.scope_changed;
+   const bed=occupancySnapshot?.get(s.id);
+   return {...dto,person_name_pending:namesToReview.has(s.person_profile_id),
+    person_photo_asset_id:isCurrent?residentPhotoByPerson.get(s.person_profile_id)??null:null,
+    ...(includeVacancies?{current_bed_occupant:isCurrent&&bed?.room_id===s.room_id&&bed.slot_number===s.slot_number}:{})};
+  });
+  await recheckProperty(p,op);return reply({property:propertyDto(p,rooms),rooms,historical_rooms,stays:roster,people:people.slice(0,1000),truncated:stays.length>2000||people.length>1000,today,...(includeVacancies?{vacancies}:{})});
  }catch(e){return reply({error:e instanceof RequestError?e.message:'Não foi possível carregar a ocupação.'},e instanceof RequestError?e.status:503);}}
 
  async function POST(request:Request){try{
@@ -133,7 +187,7 @@ export function createOccupancyApi(d:OccupancyDependencies){
   await d.recheckOperator(op);
   // A single SQLite transaction enforces capacity, all interval conflicts and its immutable event.
   try{const result=await d.db().batch([statement]);if(!result[0].meta.changes){const raced=await prior(requestId,op);if(raced)return await replay(raced,p,op,hash);throw new RequestError(conflict,409);}}
-  catch(e){if(e instanceof RequestError)throw e;const raced=await prior(requestId,op);if(raced)return await replay(raced,p,op,hash);const message=e instanceof Error?e.message:'';if(/occupancy_|constraint|UNIQUE/i.test(message))throw new RequestError(unavailable,409);throw e;}
+  catch(e){if(e instanceof RequestError)throw e;const raced=await prior(requestId,op);if(raced)return await replay(raced,p,op,hash);const message=e instanceof Error?e.message:'';if(/occupancy_|lodging_|constraint|UNIQUE/i.test(message))throw new RequestError(unavailable,409);throw e;}
   await recheckProperty(p,op);return reply({id:entityId,event_id:eventId,revision,alreadySaved:false});
  }catch(e){return reply({error:e instanceof RequestError?e.message:'Não foi possível confirmar o salvamento. Tente novamente com o mesmo formulário.'},e instanceof RequestError?e.status:503);}}
  return {GET,POST};

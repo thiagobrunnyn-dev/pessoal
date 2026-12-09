@@ -111,7 +111,7 @@ async function activeMember(db: D1Database, userId: string, email: string) {
     password_change_required AS passwordChangeRequired
     FROM app_members WHERE user_id=? AND lower(email)=? AND status='active'`)
     .bind(userId, email).first<{userId: string; email: string; fullName: string | null; role: string; revision: number; passwordChangeRequired: number}>();
-  return member && memberTitle(member) ? member : null;
+  return member && memberTitle(member, true) ? member : null;
 }
 
 async function limitPasswordAttempt(db: D1Database, request: Request) {

@@ -40,7 +40,7 @@ async function test(name, body) {
 
 // Telas da equipe (ganham o menu lateral) e telas de quem é de fora (ficam simples).
 const FRAMED = ['arquivados', 'cadastros', 'centrais', 'configuracoes', 'entregas', 'equipamentos', 'equipe', 'gestao-a-vista', 'hoje', 'hospedes', 'imoveis', 'limpeza', 'mobilizacoes', 'ocupacao', 'ordens', 'pessoas', 'prestadores', 'servicos-laudos', 'solicitacoes', 'veiculos', 'whatsapp'];
-const PLAIN = ['acesso', 'canal', 'entrar', 'formularios', 'mapa'];
+const PLAIN = ['acesso', 'canal', 'entrar', 'formularios', 'hospedagem', 'mapa'];
 
 (async () => {
   await test('as folhas escuras geradas estão em dia com as folhas claras', () => {

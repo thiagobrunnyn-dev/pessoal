@@ -83,4 +83,7 @@
 :root[data-theme=dark] .occ-date-day[aria-pressed=true]{color:#fff;background-color:#a13c04;border-color:#c65d31}
 :root[data-theme=dark] .occ-room-photo-error{color:#ffad93}
 :root[data-theme=dark] .occ-room-photo-error{color:#ffaf96}
+:root[data-theme=dark] .occ-vacancy-totals>div,:root[data-theme=dark] .occ-vacancy-beds>li{border-color:#22394c}
+:root[data-theme=dark] .occ-vacancy-totals dt{color:#92a7b8}
+:root[data-theme=dark] .occ-vacancy-occupant small{color:#92a7b8}
 }

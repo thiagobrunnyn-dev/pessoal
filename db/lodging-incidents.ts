@@ -1,0 +1,63 @@
+import {sql} from 'drizzle-orm';
+import {check,index,integer,sqliteTable,text,uniqueIndex} from 'drizzle-orm/sqlite-core';
+import {occupancyRooms,properties,workOrderPhotos,workOrders} from './schema';
+
+export const lodgingIncidents=sqliteTable('lodging_incidents',{
+  id:text('id').primaryKey(),
+  ownerId:text('owner_id').notNull(),
+  propertyId:text('property_id').notNull().references(()=>properties.id),
+  roomId:text('room_id').notNull().references(()=>occupancyRooms.id),
+  stateCode:text('state_code'),
+  worksiteId:text('worksite_id'),
+  scopeVersion:integer('scope_version').notNull(),
+  slotNumbers:text('slot_numbers'),
+  reason:text('reason').notNull(),
+  responsible:text('responsible').notNull(),
+  dueOn:text('due_on').notNull(),
+  workOrderId:text('work_order_id').notNull().references(()=>workOrders.id),
+  ruleId:text('rule_id'),
+  rulesetId:text('ruleset_id'),
+  ruleVersion:integer('rule_version'),
+  impedes:integer('impedes').notNull(),
+  needsClientAcceptance:integer('needs_client_acceptance').notNull(),
+  beforePhotoId:text('before_photo_id').references(()=>workOrderPhotos.id),
+  afterPhotoId:text('after_photo_id').references(()=>workOrderPhotos.id),
+  testResult:text('test_result'),
+  reviewedAt:text('reviewed_at'),
+  reviewedBy:text('reviewed_by'),
+  reviewedByName:text('reviewed_by_name'),
+  clientEvidenceAllowed:integer('client_evidence_allowed').notNull().default(0),
+  clientAcceptedAt:text('client_accepted_at'),
+  clientAcceptedBy:text('client_accepted_by'),
+  clientAcceptedByName:text('client_accepted_by_name'),
+  revision:integer('revision').notNull(),
+  lastEventId:text('last_event_id').notNull(),
+  createdAt:text('created_at').notNull(),
+},t=>[
+  index('idx_lodging_incidents_property').on(t.ownerId,t.propertyId,t.createdAt),
+  index('idx_lodging_incidents_active').on(t.ownerId,t.propertyId,t.roomId,t.scopeVersion).where(sql`${t.impedes}=1 AND ${t.reviewedAt} IS NULL`),
+  uniqueIndex('idx_lodging_incidents_order').on(t.workOrderId),
+  check('ck_lodging_incidents_impedes',sql`${t.impedes} IN (0,1) AND (${t.impedes}=0 OR ${t.ruleId} IS NOT NULL)`),
+  check('ck_lodging_incidents_rule',sql`(${t.ruleId} IS NULL AND ${t.rulesetId} IS NULL AND ${t.ruleVersion} IS NULL) OR (${t.rulesetId} IS NOT NULL AND ${t.ruleVersion} IS NOT NULL AND ${t.ruleVersion}>0)`),
+  check('ck_lodging_incidents_acceptance',sql`${t.needsClientAcceptance} IN (0,1) AND (${t.clientAcceptedAt} IS NULL OR (${t.needsClientAcceptance}=1 AND ${t.reviewedAt} IS NOT NULL AND ${t.clientAcceptedBy} IS NOT NULL))`),
+  check('ck_lodging_incidents_review',sql`${t.reviewedAt} IS NULL OR (${t.reviewedBy} IS NOT NULL AND ${t.beforePhotoId} IS NOT NULL AND ${t.afterPhotoId} IS NOT NULL AND ${t.beforePhotoId}<>${t.afterPhotoId} AND ${t.testResult} IS NOT NULL)`),
+  check('ck_lodging_incidents_client_evidence',sql`${t.clientEvidenceAllowed} IN (0,1) AND (${t.clientEvidenceAllowed}=0 OR ${t.reviewedAt} IS NOT NULL)`),
+  check('ck_lodging_incidents_slots',sql`${t.slotNumbers} IS NULL OR (json_valid(${t.slotNumbers}) AND json_type(${t.slotNumbers})='array' AND json_array_length(${t.slotNumbers})>0)`),
+]);
+
+export const lodgingIncidentEvents=sqliteTable('lodging_incident_events',{
+  id:text('id').primaryKey(),
+  ownerId:text('owner_id').notNull(),
+  incidentId:text('incident_id').notNull().references(()=>lodgingIncidents.id),
+  action:text('action').notNull(),
+  revision:integer('revision').notNull(),
+  requestId:text('request_id').notNull(),
+  requestFingerprint:text('request_fingerprint').notNull(),
+  actorUserId:text('actor_user_id').notNull(),
+  actorName:text('actor_name').notNull(),
+  createdAt:text('created_at').notNull(),
+},t=>[
+  uniqueIndex('idx_lodging_incident_events_request').on(t.ownerId,t.requestId),
+  uniqueIndex('idx_lodging_incident_events_revision').on(t.incidentId,t.revision),
+  check('ck_lodging_incident_events_action',sql`${t.action} IN ('create','review','client_accept')`),
+]);

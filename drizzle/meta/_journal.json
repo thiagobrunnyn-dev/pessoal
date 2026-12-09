@@ -379,6 +379,41 @@
       "when": 1796337732379,
       "tag": "0053_n8n_health_events",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1796469834414,
+      "tag": "0054_integration_health_cycles",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1796496567818,
+      "tag": "0055_property_return_notice_original",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1796666998826,
+      "tag": "0056_people_sector",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1796674412289,
+      "tag": "0057_lodging_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "6",
+      "when": 1796779708846,
+      "tag": "0058_lodging_environment_photos",
+      "breakpoints": true
     }
   ]
 }

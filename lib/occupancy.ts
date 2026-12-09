@@ -1,3 +1,5 @@
+import type {VacancyOverview} from './occupancy-vacancies';
+
 /** Current, explicit occupancy. No capacity is inferred from any other module. */
 export type OccupancyMetrics = {
   room_count: number;
@@ -21,6 +23,7 @@ export type OccupancyRoom = {
 export type OccupancyStay = {
   id: string; property_id: string; room_id: string; room_name: string; slot_number: number;
   person_profile_id: string; person_photo_asset_id?: string | null; person_name_pending?: boolean; person_name: string; person_title: string; shift: string;
+  current_bed_occupant?: boolean;
   entry_on: string | null; recorded_at: string; exit_on: string | null; planned_exit_on: string | null; revision: number;
   client_id: string | null; client_name: string | null; cost_center_id: string | null; cost_center_name: string | null; assignment_captured_at: string | null; assignment_unavailable?: boolean;
   state_code: string | null; worksite_id: string | null; scope_changed: boolean;
@@ -29,6 +32,7 @@ export type OccupancyPerson = {id: string; display_name: string; job_title: stri
 export type OccupancyDetail = {
   property: OccupancyPropertySummary; rooms: OccupancyRoom[]; historical_rooms: OccupancyRoom[];
   stays: OccupancyStay[]; people: OccupancyPerson[]; truncated: boolean; today: string;
+  vacancies?: VacancyOverview;
 };
 export function occupancyMetrics(rooms: Pick<OccupancyRoom,'capacity'|'capacity_confirmed'|'occupied_count'>[]): OccupancyMetrics {
   const unknown = rooms.filter(r => r.capacity === null || !r.capacity_confirmed).length;
