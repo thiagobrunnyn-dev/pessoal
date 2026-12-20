@@ -1,0 +1,98 @@
+[
+  {
+    "key": "mobiliza",
+    "path": "/company-logos/mobiliza.png",
+    "source": "User-provided brand asset; original source omitted from the public repository.",
+    "note": "User-provided/previously approved B visual identity; not independently certified corporate mark.",
+    "visually_verified": true,
+    "sha256": "85b1713839851ab18c15add0178b40eaeb9973630c9b6571dc88129495783998"
+  },
+  {
+    "key": "milplan",
+    "path": "/company-logos/milplan-large.png",
+    "source": "https://www.milplan.com.br/wp-content/uploads/2025/08/Relatorio_Sustentabilidade_2024_MILPLAN_Engenharia.pdf#page=3",
+    "note": "Official full-color small-size wordmark. Cropped from page 3 to remove outer whitespace, without changing logo proportions or colors.",
+    "visually_verified": true,
+    "sha256": "15e2f6f118d67c916f0bef36181d7d40f99e01f797fbbcb7096b8d72b3fb4c21"
+  },
+  {
+    "key": "conorte",
+    "path": "/company-logos/conorte.png",
+    "source": "https://attachments.gupy.io/production/companies/80821/career/202433/images/2025-02-14_20-11_companyLogoUrl.png",
+    "note": "Symbol-only official career logo, conorte.gupy.io linked by conorte-br.com industrial company, Barcarena PA; not Portuguese namesake.",
+    "visually_verified": true,
+    "sha256": "d3ee6d5fef7efb2a572ada202ad1284863064a8ae3b0a26392b1df8a647226f1"
+  },
+  {
+    "key": "drilgeo",
+    "path": "/company-logos/drilgeo.png",
+    "source": "https://www.drillgeo.com.br/assets/logo/Helice_uniforme-recortado.png",
+    "note": "Original symbol only. Official site renders DrillGeo wordmark separately; use beside company name.",
+    "visually_verified": true,
+    "sha256": "fffc39e9325ec282d927694b0f42cf7512e90c2268a58dcace401361543f2b22"
+  },
+  {
+    "key": "geosol",
+    "path": "/company-logos/geosol.svg",
+    "source": "https://www.geosol.com.br/assets/logo-geosol-footer-DcrzhPYx.svg",
+    "note": "Original colored red/navy Geosol logo from official footer.",
+    "visually_verified": true,
+    "sha256": "b3c0aa3057ebbf54d3170d7366fbf4324d53ba7e3cb2c502844d5613ae486e49"
+  },
+  {
+    "key": "kaefer-rip",
+    "path": "/company-logos/kaefer-rip.png",
+    "source": "https://kaeferbrasil.com.br/wp-content/uploads/sites/9/2024/01/KRI_Logo_300dpi_RGB.png",
+    "note": "Original KAEFER RIP Serviços Industriais logo, white background.",
+    "visually_verified": true,
+    "sha256": "161886c5d42da817047e6eaad76174140d4f2720d0f327e407c2b14ed2eff58c"
+  },
+  {
+    "key": "komatsu",
+    "path": "/company-logos/komatsu.svg",
+    "source": "https://www.komatsu.com/content/dam/komatsu/icons/website-app/blue-logo.svg",
+    "note": "Original official navy wordmark.",
+    "visually_verified": true,
+    "sha256": "cbedc9493bcf8c50f4c194ff43f230099bb4d7afda689b34b37715a8ca7f3306"
+  },
+  {
+    "key": "priner",
+    "path": "/company-logos/priner.svg",
+    "source": "https://www.priner.com.br/wp-content/uploads/2025/06/logo-priner-verde-new.svg",
+    "note": "Original green/dark green wordmark.",
+    "visually_verified": true,
+    "sha256": "02c2ffb4e306c7aa988aab9106036f4c783e6101188835b2a5dc8cdc350bc0a5"
+  },
+  {
+    "key": "sotreq",
+    "path": "/company-logos/sotreq.svg",
+    "source": "https://www.sotreq.com.br/sobre-nos",
+    "note": "Official navigation logo, unmodified inline SVG.",
+    "visually_verified": true,
+    "sha256": "104c2b7ee5573a74f8c6853633c2d3969aafd6e1ac70ee42bd3b33b07f179ccb"
+  },
+  {
+    "key": "mip",
+    "path": "/company-logos/mip.png",
+    "source": "https://mipengenharia.com.br/wp-content/uploads/2026/05/Logo.png",
+    "note": "Official orange MIP Engenharia logo.",
+    "visually_verified": true,
+    "sha256": "a2ea3a2370e8bae031ea3b4efc7875fe756f7d4ee7235ca5fea5e849c86590f8"
+  },
+  {
+    "key": "mbl",
+    "path": "/company-logos/mbl.webp",
+    "source": "User-provided brand asset; original source omitted from the public repository.",
+    "note": "Reused MBL Facilities mark from its existing project, cropped and scaled for the avatar.",
+    "visually_verified": true,
+    "sha256": "3b11c1594d9f04713e1ec81afabfd010eaf236515805eb99bd2e4c2553c5338c"
+  },
+  {
+    "key": "real-estruturas",
+    "path": "/company-logos/real-estruturas.webp",
+    "source": "https://www.realestruturas.com.br/wp-content/themes/jeangontijo/img/logo_realestruturas.svg",
+    "note": "Official white mark rasterized on a dark background to keep it legible in both themes.",
+    "visually_verified": true,
+    "sha256": "ecf0ac79d13d6f211e4dd111cc00065afe5687969f04d752f9b235d7fe2dc614"
+  }
+]

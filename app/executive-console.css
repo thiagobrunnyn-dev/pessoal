@@ -1,0 +1,163 @@
+/* Wide dashboard canvas. The menu still exposes the full, authorized navigation. */
+@media screen {
+  :root .hub-workspace:is(.hub-overview-home,.app-workspace).executive-design {
+    --panel-radius:13px;
+    --console-width:1680px;
+    --console-pad:clamp(20px,2.6vw,45px);
+  }
+  :root[data-theme=dark] .hub-workspace:is(.hub-overview-home,.app-workspace).executive-design:has(>:is(.hub-compact-main,.app-content)) {
+    --hub-header:#07121f;
+    --hub-side:#0b1b29;
+    --hub-accent:#ff995c;
+    --hub-accent-ink:#ffae78;
+    --hub-accent-soft:#ff7a2f14;
+    --hub-accent-line:#ff7a2f52;
+    --panel-warm:#ff995c;
+    --panel-blue:#72bcff;
+    --panel-teal:#66d2cb;
+    --panel-shadow:inset 0 1px 0 #8bc4ff07,0 10px 24px -16px #020812;
+    --panel-surface:linear-gradient(150deg,#0c1c2f,#091627 70%,#0a192d);
+    --mobiliza-content-base:#060f1c;
+    --mobiliza-content-panel:#0b192b;
+    --mobiliza-content-inset:#11243b;
+    --mobiliza-content-line:#203754;
+    --hub-ink:#edf5ff;
+    --hub-muted:#aec2d9;
+    --hub-track:#1b3553;
+    background:radial-gradient(90% 620px at 43% 0%,#0b2039,transparent 70%),var(--mobiliza-content-base);
+  }
+  :root[data-theme=dark] .hub-workspace.executive-design:is(.hub-overview-home,.app-workspace)>:is(.hub-compact-main,.app-content) { --hub-line-soft:#192e47; }
+  :root .hub-workspace.executive-design:is(.hub-overview-home,.app-workspace) .hub-compact-header {
+    margin:0; position:relative; gap:14px; padding-inline:max(var(--console-pad),calc((100% - var(--console-width))/2 + var(--console-pad)));
+  }
+  :root .hub-workspace:is(.hub-overview-home,.app-workspace).executive-design .hub-compact-header>.hub-mobile-brand {
+    display:inline-flex; flex:0 0 auto; gap:9px; margin:0; color:var(--hub-ink); text-decoration:none;
+  }
+  :is(.hub-overview-home,.app-workspace) .hub-mobile-brand strong { font:800 22px/1 Manrope,var(--font-sans); letter-spacing:-.05em; }
+  :is(.hub-overview-home,.app-workspace) .executive-tabs { display:flex; margin:0 auto 0 clamp(12px,2.7vw,44px); gap:clamp(16px,2vw,34px); }
+  :is(.hub-overview-home,.app-workspace) .executive-tabs a {
+    position:relative;
+    display:inline-flex; align-items:center; min-height:44px;
+    text-decoration:none; color:var(--hub-muted); font-weight:600; font-size:14px;
+  }
+  :is(.hub-overview-home,.app-workspace) .executive-tabs a[aria-current], :is(.hub-overview-home,.app-workspace) .executive-tabs a:hover { color:var(--hub-accent-ink); }
+  :is(.hub-overview-home,.app-workspace) .executive-tabs a::after {
+    content:""; position:absolute; inset:auto 0 0; height:2px; background:var(--panel-warm); border-radius:3px;
+    box-shadow:0 0 8px #ff7a2fa1; transform:scaleX(0);
+  }
+  :is(.hub-overview-home,.app-workspace) .executive-tabs a:is([aria-current],:hover)::after { transform:scaleX(1); }
+  :is(.hub-overview-home,.app-workspace) .hub-top-context { margin:0 10px 0 auto; font-size:13px; }
+  :root :is(.hub-overview-home,.app-workspace) .hub-compact-header .hub-header-options { margin-left:0; gap:5px; }
+  :root :is(.hub-overview-home,.app-workspace) .hub-compact-header :is(.hub-desktop-signout,.admin-menu) { display:none; }
+  :root :is(.hub-overview-home,.app-workspace) .hub-compact-header .hub-mobile-navigation { display:block; order:3; position:static; }
+  :root :is(.hub-overview-home,.app-workspace) .hub-mobile-navigation>summary { list-style:none; cursor:pointer; }
+  :root :is(.hub-overview-home,.app-workspace) .hub-mobile-navigation>summary::-webkit-details-marker { display:none; }
+  :root :is(.hub-overview-home,.app-workspace) .hub-compact-header .hub-mobile-menu {
+    position:absolute; left:auto; right:var(--console-pad); top:calc(100% + 1px); z-index:80;
+    width:min(355px,100% - 24px); max-height:calc(100dvh - 85px); overflow:auto; padding:12px;
+    background:var(--hub-side); color:#e9eff3; border-radius:12px; border:1px solid #203754; box-shadow:0 18px 54px #0005;
+  }
+  :is(.hub-overview-home,.app-workspace) .hub-mobile-user { display:grid; gap:4px; padding:10px 12px 14px; border-bottom:1px solid #ffffff20; overflow-wrap:anywhere;}
+  :is(.hub-overview-home,.app-workspace) .hub-mobile-user small { color:#b9cce0; }
+  :is(.hub-overview-home,.app-workspace) .hub-mobile-menu .hub-mobile-signout .text-button { color:#fff; }
+  :root .hub-overview-home.executive-design .hub-compact-main {
+    --section-gap:clamp(12px,1.12vw,20px);
+    margin:0 auto; max-width:var(--console-width); padding:18px var(--console-pad) 40px;
+  }
+  :root .hub-overview-home.executive-design .hub-intro { margin-bottom:var(--section-gap); }
+  .hub-overview-home .executive-title { display:flex; flex-wrap:wrap; align-items:center; gap:6px 20px; }
+  :root[data-theme] .hub-workspace.hub-overview-home.executive-design .hub-intro h1 { font-size:clamp(25px,2.1vw,34px); }
+  :root .hub-overview-home .executive-title .hub-live { margin:0 0 0 3px; }
+  .hub-overview-home .hub-attention>summary { min-height:42px; font-size:13px; }
+  :root[data-theme=dark] .hub-overview-home.executive-design .hub-attention { border-color:#623a2d; background:linear-gradient(110deg,#ff7a2f10,transparent 75%),#0d1929; }
+  :root .hub-overview-home.executive-design .hub-operational-overview { grid-template-columns:repeat(5,minmax(0,1fr)); align-items:stretch; }
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card {
+    position:relative;
+    grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto 1fr auto; min-height:126px; gap:5px;
+    padding:14px clamp(14px,1.4vw,23px);
+    background:radial-gradient(ellipse at 17% 110%,var(--tint),transparent 69%),var(--panel-surface);
+  }
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card::before {
+    background:linear-gradient(90deg,transparent,var(--card-ink),transparent); height:1px; mask-image:none;
+    inset:0 18% auto; opacity:.64;
+  }
+  :root .hub-overview-home .hub-operational-overview .hub-overview-card .hub-stat-icon {
+    width:32px; height:32px; border:0; box-shadow:none; background:transparent;
+  }
+  :root .hub-overview-home .hub-operational-overview .hub-overview-card .hub-stat-icon svg { width:23px; height:23px; }
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card>span:not(.hub-stat-icon) {
+    font:700 11px/1.4 var(--font-sans); text-transform:uppercase; letter-spacing:.075em;
+  }
+  :root .hub-overview-home .hub-operational-overview [data-stat=share] { --card-ink:var(--panel-warm); text-align:center; justify-items:center; }
+  :root .hub-overview-home .hub-operational-overview .hub-overview-card>strong:not(.hub-value-text) {
+    color:var(--card-ink); font:750 clamp(30px,2.5vw,40px)/1.05 Manrope,var(--font-sans);
+  }
+  :root[data-theme=dark] .hub-overview-home .hub-operational-overview .hub-overview-card>strong,
+  :root[data-theme=dark] .hub-overview-home .area-total strong {
+    text-shadow:0 0 16px color-mix(in srgb,currentColor 47%,transparent);
+  }
+  :root .hub-overview-home .hub-operational-overview .hub-overview-card>strong.hub-occupancy-ring {
+    position:relative; display:grid; place-items:center; grid-column:1/-1; font-size:19px; width:64px; height:64px;
+  }
+  .hub-overview-home .hub-occupancy-ring svg { position:absolute; inset:0; }
+  .hub-overview-home .hub-occupancy-ring .hub-ring-value { stroke:var(--card-ink); filter:drop-shadow(0 0 3px #eb713588); }
+  :root .hub-overview-home .hub-operational-overview .hub-overview-card>span.hub-free-meter:not(.hub-stat-icon) {
+    grid-row:2; grid-column:2; align-self:center; width:clamp(48px,5.2vw,95px); height:11px; background:var(--hub-track);
+    mask:repeating-linear-gradient(90deg,black 0 8%,transparent 8% 10%);
+  }
+  .hub-overview-home [data-stat=available]:has(.hub-free-meter) .hub-stat-icon svg { display:none; }
+  .hub-overview-home .hub-free-meter i { display:block; height:100%; background:linear-gradient(90deg,#237775,var(--card-ink)); }
+  :root .hub-overview-home.executive-design .hub-chart-panel { padding:clamp(16px,1.4vw,24px); }
+  :root[data-theme=dark] .hub-overview-home .hub-chart-panel h2 { color:#c6e3ff; }
+  :root[data-theme=dark] .hub-overview-home .breakdown .hub-donut { filter:drop-shadow(0 0 9px #3987e52b); }
+  :root[data-theme=dark] .hub-overview-home .hub-chart-panel .chart-switch button[aria-pressed=true] {
+    background:#15365b; border-color:#2c6090; color:#bfe1ff; box-shadow:0 0 12px #3987e51f;
+  }
+}
+@media screen and (max-width:1250px) {
+  :is(.hub-overview-home,.app-workspace).executive-design .hub-top-context { display:none; }
+}
+@media screen and (max-width:1060px) {
+  :is(.hub-overview-home,.app-workspace) .executive-tabs { gap:17px; margin-left:8px; }
+  :is(.hub-overview-home,.app-workspace) .executive-tabs a { font-size:13px; }
+  :is(.hub-overview-home,.app-workspace) .executive-tabs a:last-child { display:none; }
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card { padding-inline:12px; }
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card>span:not(.hub-stat-icon) { letter-spacing:.035em; }
+}
+@media screen and (max-width:899px) {
+  :is(.hub-overview-home,.app-workspace) .executive-tabs a:nth-last-child(2) { display:none; }
+  :root .hub-overview-home.executive-design .hub-operational-overview { grid-template-columns:repeat(6,minmax(0,1fr)); }
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card { grid-column:span 2; min-height:110px; }
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card:nth-last-child(-n+2) { grid-column:span 3; }
+}
+@media screen and (max-width:760px) {
+  :root .hub-workspace:is(.hub-overview-home,.app-workspace).executive-design { --console-pad:14px; }
+  :root .hub-workspace.executive-design:is(.hub-overview-home,.app-workspace) .hub-compact-header { gap:6px; }
+  :is(.hub-overview-home,.app-workspace) .executive-tabs { display:none; }
+  :root :is(.hub-overview-home,.app-workspace) .hub-compact-header .hub-header-options { margin-left:auto; }
+}
+@media screen and (max-width:570px) {
+  :root .hub-overview-home.executive-design .hub-operational-overview { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card,
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card:nth-last-child(-n+2) { grid-column:auto; }
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card[data-stat=share] {
+    grid-column:1/-1; grid-row:2; grid-template-columns:1fr auto; grid-template-rows:auto auto;
+    text-align:left; justify-items:start; min-height:80px; padding-block:8px; column-gap:10px;
+  }
+  :root .hub-overview-home .hub-operational-overview .hub-overview-card[data-stat=share] span:first-child { grid-column:1; align-self:end; }
+  :root .hub-overview-home .hub-operational-overview .hub-overview-card[data-stat=share] small { grid-column:1; grid-row:2; align-self:start; }
+  :root .hub-overview-home .hub-operational-overview .hub-overview-card>strong.hub-occupancy-ring { grid-column:2; grid-row:1/-1; }
+  .hub-overview-home .executive-title { justify-content:space-between; }
+}
+@media screen and (max-width:370px) {
+  :is(.hub-overview-home,.app-workspace) .hub-mobile-brand strong { font-size:18px; }
+  :root .hub-workspace.executive-design:is(.hub-overview-home,.app-workspace) .hub-compact-header { gap:3px; }
+  :root .hub-overview-home.executive-design .hub-operational-overview .hub-overview-card { padding:10px; }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  :is(.hub-overview-home,.app-workspace) .executive-tabs a::after { transition:transform .2s var(--panel-ease); }
+}
+@media print {
+  .hub-overview-home .hub-operational-overview .hub-occupancy-ring svg, .hub-overview-home .hub-free-meter { display:none; }
+  :root .hub-overview-home .hub-operational-overview { grid-template-columns:repeat(5,minmax(0,1fr)); }
+}

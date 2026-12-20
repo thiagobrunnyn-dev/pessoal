@@ -67,6 +67,8 @@ function load(file) {
 }
 
 const { SITE_OWNER_ID } = load('lib/owner-access.ts');
+const { getChatGPTUser } = load('app/chatgpt-auth.ts');
+const { uniformesAccess } = load('lib/uniformes-access.ts');
 const { PASSWORD_SESSION_HEADER, PASSWORD_SESSION_REVISION_HEADER, sitesPasswordIdentity } = load('lib/sites-password-identity.ts');
 const { resolvePasswordSession } = load('lib/supabase-auth.ts');
 const { MEMBER_INVITATIONS, canAdminister, getOperator, getAdministrator, operatorGuard, recheckOperator } = load('lib/app-access.ts');
@@ -80,7 +82,7 @@ const publicHistory = load('app/api/equipment-public-access/route.ts');
 const guestChannel = load('app/api/guest-channel-settings/route.ts');
 const { propertyImportGlobalGuard } = load('lib/property-import-runtime.ts');
 const { POST: create } = load('app/api/password-members/route.ts');
-const { POST: signIn } = load('app/api/password-session/route.ts');
+const { GET: sessionStatus, POST: signIn } = load('app/api/password-session/route.ts');
 const { POST: signOut } = load('app/api/password-session/logout/route.ts');
 
 const app = 'https://portal.example.test';
@@ -125,7 +127,7 @@ async function mockSupabase(url, init) {
     if (!account || account.password !== body.password) return Response.json({}, { status: 400 });
     const token = `synthetic.${providerTokens.size}.signature`;
     providerTokens.set(token, account);
-    return Response.json({ access_token: token, expires_in: 7200 });
+    return Response.json({ access_token: token, expires_in: 300 });
   }
 
   assert.equal(endpoint.pathname, '/auth/v1/user');
@@ -165,6 +167,10 @@ const member = email => sqlite.prepare('SELECT * FROM app_members WHERE email=?'
 const sessionCount = () => sqlite.prepare('SELECT count(*) AS total FROM password_sessions').get().total;
 
 async function check() {
+  const originalNow = Date.now;
+  let time = Math.floor(originalNow() / 1000);
+  Date.now = () => time * 1000;
+  sqlite.function('unixepoch', () => time);
   const originalFetch = globalThis.fetch;
   const fetchErrors = [];
   globalThis.fetch = async (...args) => {
@@ -174,7 +180,11 @@ async function check() {
   try {
     assert.equal((await create(createRequest(staff))).status, 403);
     assert.equal(adminCalls, 0);
+    assert.equal(await uniformesAccess(null), null);
+    assert.deepEqual(await (await sessionStatus()).json(), {active: false});
     setIdentity(SITE_OWNER_ID, 'owner@example.test');
+    assert.deepEqual(await (await sessionStatus()).json(), {active: false});
+    assert.deepEqual(await uniformesAccess(await getChatGPTUser()), {role: 'owner', actor: 'mobiliza-uniformes-bridge'});
     const created = await create(createRequest(staff));
     assert.equal(created.status, 201);
     assert.match(created.headers.get('Cache-Control'), /no-store/);
@@ -217,10 +227,10 @@ async function check() {
 
     const chosenPassword = 'Synthetic-new-password-90!';
     const changed = await signIn(loginRequest(email, initialPassword, {
-      new_password: chosenPassword, return_to: '/dashboard?view=team',
+      new_password: chosenPassword, return_to: '/lavanderia?aba=viagens', role: 'admin',
     }));
     assert.equal(changed.status, 200);
-    assert.deepEqual(await changed.json(), { ok: true, return_to: '/dashboard?view=team' });
+    assert.deepEqual(await changed.json(), { ok: true, return_to: '/lavanderia?aba=viagens' });
     assert.equal(passwordUpdates, 1);
     assert.equal(member(email).password_change_required, 0);
     const setCookie = changed.headers.get('Set-Cookie');
@@ -230,7 +240,27 @@ async function check() {
     const storedSession = sqlite.prepare('SELECT session_hash, member_revision FROM password_sessions').get();
     assert.equal(storedSession.session_hash, createHash('sha256').update(token).digest('hex'));
     assert.equal(storedSession.member_revision, member(email).revision);
+    assert.match(setCookie, /Max-Age=28800$/);
+    const deadline = () => sqlite.prepare('SELECT expires_at FROM password_sessions WHERE session_hash=?').get(storedSession.session_hash).expires_at;
+    const issuedAt = time;
+    assert.equal(deadline(), issuedAt + 28800);
+    const tokenCount = providerTokens.size;
+    // The phone can be asleep, with no JS timers, requests or token refresh.
+    for (const delay of [601, 3601, 28799]) {
+      time = issuedAt + delay;
+      assert.equal((await resolvePasswordSession(privateRequest(cookie), env))?.userId, member(email).user_id);
+      assert.equal(deadline(), issuedAt + 28800);
+    }
+    time = issuedAt + 28800;
+    assert.equal(await resolvePasswordSession(privateRequest(cookie), env), null);
+    assert.equal(providerTokens.size, tokenCount);
+    // Existing sessions issued under the old policy also retain their own shorter expiry.
+    time = issuedAt;
+    sqlite.prepare('UPDATE password_sessions SET expires_at=? WHERE session_hash=?').run(time + 1200, storedSession.session_hash);
+    time += 601;
     assert.equal((await resolvePasswordSession(privateRequest(cookie), env))?.userId, member(email).user_id);
+    assert.equal(deadline(), issuedAt + 1200);
+    assert.equal(await resolvePasswordSession(privateRequest(cookie + '; ' + cookie), env), null);
     assert.equal((await signIn(loginRequest(email, initialPassword))).status, 401);
 
     const signedOut = await signOut(post('/api/password-session/logout', null, cookie));
@@ -248,6 +278,10 @@ async function check() {
     const ordinarySession = await resolvePasswordSession(privateRequest(secondCookie), env);
     assert.ok(ordinarySession);
     setIdentity(ordinarySession.userId, email, ordinarySession.revision);
+    const status = await sessionStatus();
+    assert.match(status.headers.get('Cache-Control'), /no-store/);
+    assert.equal(status.headers.get('Set-Cookie'), null);
+    assert.deepEqual(await status.json(), {active: true});
 
     const legacy = MEMBER_INVITATIONS.find(invite => invite.role === 'general_manager');
     const legacyId = 'synthetic-legacy-sites-user';
@@ -264,6 +298,11 @@ async function check() {
     setIdentity(legacyId, legacy.email);
     assert.equal((await getOperator()).role, 'operator');
     assert.equal(await getAdministrator(), null);
+    assert.equal(await uniformesAccess(await getChatGPTUser()), null);
+    sqlite.prepare('UPDATE app_members SET uniformes_enabled=1 WHERE user_id=?').run(legacyId);
+    assert.deepEqual(await uniformesAccess(await getChatGPTUser()), {role: 'operator', actor: 'mobiliza:sites:' + legacyId});
+    setIdentity('unapproved-sites-user', legacy.email);
+    assert.equal(await uniformesAccess(await getChatGPTUser()), null);
     const locallyLoggedOut = sitesPasswordIdentity(nativeRequest(logoutCookies[1].split(';')[0]), null, true).headers;
     assert.equal(locallyLoggedOut.get('oai-authenticated-user-id'), null);
     const stalePassword = sitesPasswordIdentity(nativeRequest(cookie), null, true).headers;
@@ -278,8 +317,20 @@ async function check() {
     setIdentity(ordinarySession.userId, email, ordinarySession.revision);
     assert.equal((await getOperator()).role, 'operator');
     assert.equal(await getAdministrator(), null);
+    assert.equal(await uniformesAccess(await getChatGPTUser()), null);
+    sqlite.prepare('UPDATE app_members SET uniformes_enabled=1 WHERE user_id=?').run(ordinarySession.userId);
+    const passwordActor = await getChatGPTUser();
+    assert.deepEqual(await uniformesAccess(passwordActor), {role: 'operator', actor: 'mobiliza:' + ordinarySession.userId});
+    assert.equal(await uniformesAccess({...passwordActor, passwordSession: false}), null);
+    assert.equal(await uniformesAccess({...passwordActor, passwordSessionRevision: ordinarySession.revision + 1}), null);
+    assert.equal(await uniformesAccess({...passwordActor, email: 'unrelated@example.test'}), null);
+    sqlite.prepare('UPDATE app_members SET uniformes_enabled=0 WHERE user_id=?').run(ordinarySession.userId);
+    assert.equal(await uniformesAccess(passwordActor), null);
+    assert.equal((await getOperator()).role, 'operator');
+    sqlite.prepare('UPDATE app_members SET uniformes_enabled=1 WHERE user_id=?').run(ordinarySession.userId);
     assert.equal((await create(createRequest({...staff, email: 'ordinary-cannot-create@example.test', role: 'admin'}))).status, 403);
     sqlite.prepare("UPDATE app_members SET status='revoked', revision=revision+1 WHERE email=?").run(email);
+    assert.equal(await uniformesAccess(passwordActor), null);
     assert.equal(await resolvePasswordSession(privateRequest(secondCookie), env), null);
     assert.equal((await signIn(loginRequest(email, chosenPassword))).status, 401);
 
@@ -305,20 +356,30 @@ async function check() {
     const adminCreated = await create(createRequest({...staff, email: adminEmail, role: 'admin'}));
     assert.equal(adminCreated.status, 201);
     const firstAdmin = await adminCreated.json();
-    const adminLogin = await signIn(loginRequest(adminEmail, firstAdmin.temporary_password, {new_password: 'Synthetic-Admin-password-42!'}));
+    const adminLogin = await signIn(loginRequest(adminEmail, firstAdmin.temporary_password, {
+      new_password: 'Synthetic-Admin-password-42!', return_to: '/lavanderia', role: 'general_manager',
+    }));
     assert.equal(adminLogin.status, 200);
+    assert.deepEqual(await adminLogin.json(), {ok: true, return_to: '/'});
     const adminCookie = adminLogin.headers.get('Set-Cookie').split(';')[0];
     const adminSession = await resolvePasswordSession(privateRequest(adminCookie), env);
     assert.ok(adminSession);
     const adminId = adminSession.userId;
     assert.notEqual(adminId, SITE_OWNER_ID);
     setIdentity(adminId, adminSession.email, adminSession.revision);
+    assert.deepEqual(await (await sessionStatus()).json(), {active: true, return_to: '/'});
     const admin = await getAdministrator();
     assert.equal(admin.role, 'admin');
     assert.equal(admin.ownerId, SITE_OWNER_ID);
     assert.equal(admin.actor.userId, adminId);
     assert.equal(canAdminister(admin), true);
-    assert.equal((await members.GET(new Request(app + '/api/members'))).status, 200);
+    const teamResponse = await members.GET(new Request(app + '/api/members'));
+    assert.equal(teamResponse.status, 200);
+    const team = await teamResponse.json();
+    const ownRow = team.members.find(row => row.user_id === adminId);
+    assert.equal(team.actor_id, adminId);
+    assert.equal(ownRow.can_change_role, false);
+    assert.equal(ownRow.can_manage_password, false);
     assert.equal((await integrationSettings.GET()).status, 200);
     const integrationKeyId = randomUUID();
     const key = await integrationSettings.POST(post('/api/settings/integrations', {id: integrationKeyId, name: 'Admin key', permission: 'read', days: 7, confirmed: true}));
@@ -361,7 +422,10 @@ async function check() {
     assert.equal(member(secondAdminEmail).approved_by, adminId);
     assert.equal(member(secondAdminEmail).role, 'admin');
     const secondAdmin = await secondAdminCreated.json();
-    const secondAdminLogin = await signIn(loginRequest(secondAdminEmail, secondAdmin.temporary_password, {new_password: 'Second-Synthetic-Admin-password-42!'}));
+    const secondAdminLogin = await signIn(loginRequest(secondAdminEmail, secondAdmin.temporary_password, {
+      new_password: 'Second-Synthetic-Admin-password-42!', return_to: '/imoveis?aba=quartos',
+    }));
+    assert.deepEqual(await secondAdminLogin.json(), {ok: true, return_to: '/'});
     assert.equal(secondAdminLogin.status, 200);
     const secondAdminCookie = secondAdminLogin.headers.get('Set-Cookie').split(';')[0];
     const secondAdminSession = await resolvePasswordSession(privateRequest(secondAdminCookie), env);
@@ -376,6 +440,17 @@ async function check() {
     const regionalEmail = REGIONAL_EMAIL;
     sqlite.prepare("INSERT INTO app_members (user_id,email,display_name,role,status,requested_at) VALUES (?,?,?,'maintenance_lead','active',?)")
       .run(regionalUser, regionalEmail, 'Regional', new Date().toISOString());
+    const roleRequest = (userId, role, revision, confirmed = true) => post('/api/members', {
+      action: 'set_role', user_id: userId, role, revision, confirmed,
+    });
+    assert.equal((await members.POST(roleRequest(secondAdminId, 'general_manager', secondAdminSession.revision))).status, 403);
+    assert.equal((await members.POST(roleRequest(SITE_OWNER_ID, 'general_manager', 0))).status, 400);
+    assert.equal((await members.POST(roleRequest(legacyId, 'admin', 0))).status, 403);
+    assert.equal((await members.POST(roleRequest(regionalUser, 'owner', 0))).status, 400);
+    assert.equal((await members.POST(roleRequest(regionalUser, 'admin', 0, false))).status, 400);
+    assert.equal((await members.POST(roleRequest(regionalUser, 'admin', 1))).status, 409);
+    assert.equal(await withIntegration(integration, async () =>
+      (await members.POST(roleRequest(regionalUser, 'admin', 0))).status), 403);
     setIdentity(regionalUser, regionalEmail, 0);
     const regionalRequest = new Request(app + '/', {headers: nextHeaders});
     await runWithRegionalAccess(regionalRequest, env.DB, async () => {
@@ -383,7 +458,17 @@ async function check() {
       assert.equal((await getOperator()).role, 'operator');
       assert.equal(await getAdministrator(), null);
     });
-    sqlite.prepare("UPDATE app_members SET role='admin', revision=revision+1 WHERE user_id=?").run(regionalUser);
+    assert.equal((await members.POST(roleRequest(regionalUser, 'admin', 0))).status, 403);
+    setIdentity(secondAdminId, secondAdminEmail, secondAdminSession.revision);
+    sqlite.prepare('UPDATE app_members SET password_change_required=? WHERE user_id=?').run(-Math.floor(Date.now() / 1000), regionalUser);
+    assert.equal((await members.POST(roleRequest(regionalUser, 'admin', 0))).status, 409);
+    sqlite.prepare('UPDATE app_members SET password_change_required=0 WHERE user_id=?').run(regionalUser);
+    const promoted = await members.POST(roleRequest(regionalUser, 'admin', 0));
+    assert.equal(promoted.status, 200);
+    assert.deepEqual(await promoted.json(), {ok: true, role: 'admin'});
+    assert.equal((await members.POST(roleRequest(regionalUser, 'admin', 0))).status, 409);
+    assert.equal((await members.POST(roleRequest(regionalUser, 'admin', 1))).status, 200);
+    setIdentity(regionalUser, regionalEmail, 0);
     await runWithRegionalAccess(regionalRequest, env.DB, async () => {
       assert.equal(isRegionalRequest(), false);
       assert.equal(await getAdministrator(), null);
@@ -392,7 +477,9 @@ async function check() {
     });
 
     // An already authenticated admin cannot finish an admin write after losing the role.
-    sqlite.prepare("UPDATE app_members SET role='general_manager' WHERE user_id=?").run(adminId);
+    setIdentity(secondAdminId, secondAdminEmail, secondAdminSession.revision);
+    assert.equal((await members.POST(roleRequest(adminId, 'general_manager', adminSession.revision))).status, 200);
+    assert.equal(await resolvePasswordSession(privateRequest(adminCookie), env), null);
     const guard = operatorGuard(admin);
     assert.equal(sqlite.prepare('SELECT 1 AS permitted WHERE ' + guard.sql).get(...guard.args), undefined);
     await assert.rejects(() => recheckOperator(admin), {status: 401});
@@ -402,7 +489,27 @@ async function check() {
     assert.equal(await resolvePasswordSession(privateRequest(adminCookie), env), null);
     setIdentity(adminId, adminEmail, adminSession.revision);
     assert.equal(await getAdministrator(), null);
+
+    // A fresh password login must follow the new account's role, not the old
+    // session, the form, a remembered deep link, or access to Uniformes.
+    const ownerEmail = 'owner@example.test';
+    providerAccounts.set(ownerEmail, {id: env.MOBILIZA_SUPABASE_OWNER_ID, email: ownerEmail, password: 'Synthetic-owner-pass-42!'});
+    for (const targetEmail of [ownerEmail, secondAdminEmail]) {
+      const request = loginRequest(targetEmail, providerAccounts.get(targetEmail).password, {
+        return_to: '/lavanderia?aba=viagens', role: 'maintenance_lead',
+      });
+      request.headers.set('cf-connecting-ip', '192.0.2.76');
+      const login = await signIn(request);
+      assert.equal(login.status, 200);
+      assert.deepEqual(await login.json(), {ok: true, return_to: '/'});
+      const current = await resolvePasswordSession(privateRequest(login.headers.get('Set-Cookie').split(';')[0]), env);
+      assert.equal(current.email, targetEmail);
+      setIdentity(current.userId, targetEmail, current.revision);
+      nextHeaders.set(PASSWORD_SESSION_HEADER, '1');
+      assert.deepEqual(await (await sessionStatus()).json(), {active: true, return_to: '/'});
+    }
   } finally {
+    Date.now = originalNow;
     globalThis.fetch = originalFetch;
     sqlite.close();
     if (fetchErrors.length) throw fetchErrors[0];

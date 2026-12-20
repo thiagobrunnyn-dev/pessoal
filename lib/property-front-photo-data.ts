@@ -1,3 +1,4 @@
+import {caretakerPhotoPath} from './caretaker-photo-path';
 import {CONFIRMED_ROOM_CAPACITY_SQL,propertyLevel,declaredSlots} from './property-capacity';
 import {first, db, bucket} from './maintenance';
 import {getOperator, operatorGuard, recheckOperator, type Operator} from './app-access';
@@ -34,10 +35,10 @@ function visiblePhoto(row: {id: string; created_at: string} | null): PrivateFron
 export async function currentPropertyDetails(op: Operator, id: string) {
   await recheckOperator(op);
   if (!UUID.test(id)) throw missingProperty();
-  const row = await first(`SELECT p.id,p.revision,p.name,p.address,p.control_number,p.state_code,p.property_type,p.property_level,p.declared_slots,${CONFIRMED_ROOM_CAPACITY_SQL} confirmed_room_capacity,p.bedrooms,p.bathrooms,p.archived_at,p.caretaker_profile_id,c.name cost_center_name,n.name client_name,person.display_name caretaker_name,person.job_title caretaker_title,person.status caretaker_status,
+  const row = await first(`SELECT p.id,p.revision,p.name,p.address,p.control_number,p.state_code,p.property_type,p.property_level,p.declared_slots,${CONFIRMED_ROOM_CAPACITY_SQL} confirmed_room_capacity,p.bedrooms,p.bathrooms,p.archived_at,p.caretaker_profile_id,c.name cost_center_name,n.name client_name,person.display_name caretaker_name,person.job_title caretaker_title,person.status caretaker_status,person_photo.id caretaker_photo_id,
     g.latitude,g.longitude,g.accuracy_m,g.updated_at,
     a.id photo_id,a.created_at photo_created_at
-    FROM properties p LEFT JOIN cost_centers c ON c.id=p.worksite_id AND c.owner_id=p.owner_id LEFT JOIN clients n ON n.id=c.client_id AND n.owner_id=p.owner_id LEFT JOIN person_profiles person ON person.id=p.caretaker_profile_id AND person.owner_id=p.owner_id AND person.state_code IS p.state_code LEFT JOIN property_geolocations g ON g.property_id=p.id AND g.owner_id=p.owner_id LEFT JOIN property_front_photo_assets a
+    FROM properties p LEFT JOIN cost_centers c ON c.id=p.worksite_id AND c.owner_id=p.owner_id LEFT JOIN clients n ON n.id=c.client_id AND n.owner_id=p.owner_id LEFT JOIN person_profiles person ON person.id=p.caretaker_profile_id AND person.owner_id=p.owner_id AND person.state_code IS p.state_code LEFT JOIN person_photo_assets person_photo ON person_photo.id=person.current_photo_asset_id AND person_photo.profile_id=person.id AND person_photo.owner_id=person.owner_id LEFT JOIN property_geolocations g ON g.property_id=p.id AND g.owner_id=p.owner_id LEFT JOIN property_front_photo_assets a
       ON a.id=p.front_photo_asset_id AND a.owner_id=p.owner_id AND a.property_id=p.id
     WHERE p.id=? AND p.owner_id=?`, id, op.ownerId);
   if (!row) throw missingProperty();
@@ -48,7 +49,7 @@ export async function currentPropertyDetails(op: Operator, id: string) {
     latitude: row.latitude, longitude: row.longitude, accuracy_m: row.accuracy_m, updated_at: row.updated_at,
     property_type: row.property_type ?? null,
     property_level: propertyLevel(row.property_level), declared_slots: declaredSlots(row.declared_slots), confirmed_room_capacity: row.confirmed_room_capacity ?? null,
-    client_name:row.client_name||null,cost_center_name:row.cost_center_name||null,caretaker_name:row.caretaker_name||null,caretaker_title:row.caretaker_title||null,caretaker_status:row.caretaker_status||null,can_edit_caretaker:row.archived_at===null,
+    client_name:row.client_name||null,cost_center_name:row.cost_center_name||null,caretaker_name:row.caretaker_name||null,caretaker_photo_path:caretakerPhotoPath(row.caretaker_photo_id),caretaker_title:row.caretaker_title||null,caretaker_status:row.caretaker_status||null,can_edit_caretaker:row.archived_at===null,
     bedrooms: optionalPropertyCount(row.bedrooms, 'bedrooms'),
     bathrooms: optionalPropertyCount(row.bathrooms, 'bathrooms'),
     front_photo: visiblePhoto(row.photo_id ? {id: row.photo_id, created_at: row.photo_created_at} : null),

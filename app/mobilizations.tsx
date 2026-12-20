@@ -1,5 +1,7 @@
 'use client';
 import PhotoFileControls from './components/photo-file-controls';
+import {datedParts} from './components/metric-series';
+import MetricChart from './components/metric-chart';
 
 import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
@@ -125,6 +127,8 @@ export default function Mobilizations({displayName, accessTitle, initialId, init
     (!responsible || row.responsible.toLocaleLowerCase('pt-BR').includes(responsible.toLocaleLowerCase('pt-BR'))) &&
     (!deadline || (deadline === 'overdue' ? overdue(row) : deadline === 'today' ? row.due_on === today() && row.status !== 'delivered' : deadline === 'none' ? !row.due_on : !!row.due_on && row.due_on > today() && row.status !== 'delivered')) &&
     [row.property_name, row.address, row.client_name, row.cost_center_name, row.responsible, MOBILIZATION_TYPES[row.housing_type]].join(' ').toLocaleLowerCase('pt-BR').includes(search.toLocaleLowerCase('pt-BR')));
+  const dates = datedParts(filtered,row=>row.updated_at,'Última atualização por mobilização');
+  const seriesLabel = data?.truncated ? undefined : dates.seriesLabel;
   const current = detail?.mobilization;
   return <>
     <header className="topbar"><a className="brand" href="/"><img src="/mobiliza-logo-0cff20bedde7.jpeg" alt="Mobiliza Facilities"/><span>MOBILIZA GESTÃO<br/><strong>Mobilização</strong></span></a><span className="clean-header-label">{accessTitle} · {displayName}</span></header>
@@ -152,6 +156,17 @@ export default function Mobilizations({displayName, accessTitle, initialId, init
               <label className="field"><span>Responsável informado</span><input value={responsible} onChange={event => setResponsible(event.target.value)}/></label>
             </div>
             {data?.truncated && <p className="today-alert">A lista atingiu o limite de consulta. Os totais refletem apenas os registros exibidos.</p>}
+            {filtered.length > 0 && <div className="op-chart-grid">
+              <MetricChart title="Tipo de moradia" caption="Mobilizações nos filtros atuais." totalLabel="Mobilizações" seriesLabel={seriesLabel} variant="ring" parts={[
+                {label: MOBILIZATION_TYPES.republic, ...dates.part(row => row.housing_type === 'republic'), tone: 'blue'},
+                {label: MOBILIZATION_TYPES.lodging, ...dates.part(row => row.housing_type === 'lodging'), tone: 'teal'},
+              ]}/>
+              <MetricChart title="Etapas da mobilização" caption="Selecione uma etapa para aplicar ou remover o filtro." totalLabel="Mobilizações" seriesLabel={seriesLabel} variant="bars"
+                parts={Object.entries({...MOBILIZATION_STAGES, delivered: 'Entregue'}).map(([key, label]) => {
+                  const bucket = dates.part(row => (row.status === 'delivered' ? 'delivered' : row.stage) === key);
+                  return {label, ...bucket, active: stage === key, onClick: bucket.value ? () => setStage(stage === key ? '' : key) : undefined};
+                })}/>
+            </div>}
             {!filtered.length ? <div className="empty"><div className="empty-icon"><House size={30}/></div><h3>{loading ? 'Carregando…' : data ? 'Nenhuma mobilização neste filtro' : 'Dados indisponíveis'}</h3><p>{data ? 'Registre a preparação de um imóvel já cadastrado para acompanhar as próximas etapas.' : 'Toque em Atualizar para tentar novamente.'}</p></div> : filtered.map(row => <article className="handover-card mobilization-card" key={row.id}>
               <div className="section-heading"><div><small className="muted">{MOBILIZATION_TYPES[row.housing_type]}</small><h3>{row.property_name}</h3><p className="muted">{row.client_name} · {row.cost_center_name}</p></div><Status value={row.status}/></div>
               <p className="muted">Responsável informado: {row.responsible}</p><p className={overdue(row) ? 'mobilization-overdue' : 'muted'}>Prazo: {date(row.due_on)}{overdue(row) ? ' · Vencido' : ''}</p>

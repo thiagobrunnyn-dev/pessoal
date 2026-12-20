@@ -62,6 +62,8 @@ function load(file) {
 const policy = load('lib/request-directory-policy.ts');
 const realRequesterScope = policy.requesterScope;
 assert.deepEqual(realRequesterScope(), {ids: [], sql: '0'}, 'The public export must deny unconfigured requester identities');
+const configuredQaIds = Array.from({length: 8}, (_, index) => '10000000-0000-4000-8000-' + String(index + 1).padStart(12, '0'));
+assert.deepEqual(realRequesterScope(configuredQaIds), {ids: configuredQaIds, sql: 'p.id IN (?,?,?,?,?,?,?,?)'}, 'An explicit whitelist retains every approved QA identity in parameter order');
 assert.deepEqual(realRequesterScope([]), {ids: [], sql: '0'}, 'An empty approval list must still fail closed');
 policy.requesterScope = () => realRequesterScope(approvedIds);
 const directory = load('app/api/request-directory/route.ts');

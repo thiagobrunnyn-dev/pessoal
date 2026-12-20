@@ -44,7 +44,7 @@ export async function supervisorOptions(visibleRows:Row[]):Promise<SupervisorOpt
   const option=options.find(item=>item.profile_id===profile?.id);
   if(option)option.allowed_state_code='PA';
  }
- const accounts=[{user_id:SITE_OWNER_ID,name:'Administrador',title:'Sócio-administrador',state_code:null as string|null},...members.flatMap(row=>{
+ const accounts=[{user_id:SITE_OWNER_ID,name:'Proprietário de exemplo',title:'Sócio-administrador',state_code:null as string|null},...members.flatMap(row=>{
   const userId=String(row.user_id),email=String(row.email),role=String(row.role);
   if(row.status!=='active'||userId===SITE_OWNER_ID)return [];
   const invitation=invitationFor(email),title=memberTitle({userId,email,role});

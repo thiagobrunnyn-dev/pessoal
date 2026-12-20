@@ -1,4 +1,4 @@
-import {isRegionalRequest} from './regional-access';
+import {isRegionalRequest,requireAssignedWorksite} from './regional-access';
 import {first,clean} from './maintenance';
 import {RequestError} from './http-security';
 import {BRAZIL_STATES} from './brazil-states';
@@ -8,6 +8,7 @@ export async function propertyRegion(ownerId:string,state:unknown,worksite:unkno
  const uf=typeof state==='string'?state.trim().toUpperCase():'',id=clean(worksite,80)||null,requestedClient=clean(client,80)||null;
  if(uf&&!Object.hasOwn(BRAZIL_STATES,uf))throw new RequestError('Selecione um estado válido ou deixe a confirmar.');
  if(isRegionalRequest()&&uf!=='PA')throw new RequestError('Seu acesso permite cadastrar imóveis somente no Pará.',403);
+ if(isRegionalRequest())requireAssignedWorksite(id);
  if(!id){if(requestedClient)throw new RequestError('Escolha o centro de custo da empresa ou deixe os dois campos sem vínculo.');return {state_code:uf||null,worksite_id:null,catalog_client_id:null,guard:{sql:'1',args:[] as unknown[]}};}
  if(client!==undefined&&!requestedClient)throw new RequestError('Escolha a empresa do centro de custo.');
  const historical=id===previousWorksiteId;

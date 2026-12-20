@@ -1,0 +1,205 @@
+/* The operational screens share the overview's canvas. Keep paper layouts independent. */
+@media screen {
+  :root .hub-workspace.app-workspace > .app-content {
+    min-width:0; margin:0; color:var(--hub-ink);
+    --ink:var(--hub-ink); --muted:var(--hub-muted); --line:var(--hub-line); --bg:var(--hub-bg);
+    --focus-ring:color-mix(in srgb,var(--panel-blue) 24%,transparent);
+    --control-bg:color-mix(in srgb,var(--hub-surface) 85%,var(--hub-bg));
+    --control-border:color-mix(in srgb,var(--hub-line) 76%,var(--hub-muted));
+    --action-bg:linear-gradient(118deg,#cc4e0d,#ae3906);
+    --flow-title:700 clamp(25px,2.15vw,34px)/1.18 Manrope,var(--font-sans);
+  }
+  :root[data-theme] .hub-workspace.executive-design.app-workspace .app-content .operational-pdf-skin {
+    --hub-surface:inherit; --hub-surface-2:inherit; --hub-ink:inherit; --hub-muted:inherit;
+    --op-card:var(--hub-surface); --op-inset:var(--hub-surface-2); --op-ink:var(--hub-ink); --op-muted:var(--hub-muted);
+    --op-line:var(--hub-line); --op-bg:var(--hub-bg); --op-accent:var(--hub-accent-ink);
+    --op-soft:var(--hub-accent-soft); --op-focus:var(--panel-blue);
+    background:transparent; color:var(--hub-ink);
+  }
+  :root .hub-workspace.app-workspace .app-content :is(.shell,.settings-shell,.integration-health) {
+    box-sizing:border-box; width:100%; min-width:0; max-width:var(--console-width);
+    padding:22px var(--console-pad) 44px; margin-inline:auto; background:transparent; color:var(--hub-ink);
+  }
+  :root .hub-workspace.app-workspace .app-content .topbar {
+    width:100%; max-width:var(--console-width); margin-inline:auto;
+    padding:17px var(--console-pad) 0; box-sizing:border-box; flex-wrap:wrap;
+  }
+  :root .hub-workspace.app-workspace .app-content .tech-shell { margin-inline:auto; padding-inline:var(--console-pad); }
+  :root .hub-workspace.app-workspace .app-content :is(.page-title,.settings-heading,.health-heading) h1 {
+    font:var(--flow-title); letter-spacing:-.043em; color:var(--hub-ink); text-wrap:balance;
+  }
+  :root .hub-workspace .app-content :is(.section-heading,.detail-title,.settings-card,.settings-panel,.today-group,.service-dialog-heading,.health-card-top) h2 {
+    color:var(--hub-ink); font-family:Manrope,var(--font-sans); font-weight:700; letter-spacing:-.026em;
+  }
+  :root .hub-workspace .app-content :is(.page-title p:not(.eyebrow),.muted,.today-footnote,.clean-header-label,.clean-footnote,.settings-heading p:not(.settings-eyebrow),.health-heading p,.today-task-info small) {
+    color:var(--hub-muted); line-height:1.53;
+  }
+  :root .hub-workspace .app-content :is(.eyebrow,.settings-eyebrow,.health-eyebrow,.topbar .brand strong) {
+    color:var(--hub-accent-ink); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.125em;
+  }
+  :root .hub-workspace .app-content :is(.nav-back,.health-back) { color:var(--panel-blue); font-weight:650; text-underline-offset:4px; }
+  :root .hub-workspace .app-content :is(.panel,.settings-panel,.settings-card,.health-queue,.health-events,.integration-hero,.service-dialog,.handover-card,.vehicle-card,.cadastro-restricted,.module-card,.person-form,.people-number-setup,.equipment-panel,.work-order-pending) {
+    color:var(--hub-ink); background:var(--panel-surface); border:1px solid var(--hub-line);
+    border-radius:var(--panel-radius); box-shadow:var(--panel-shadow); min-width:0;
+  }
+  :root .hub-workspace .app-content :is(.clean-inset,.history-item,.equipment-row,.clean-catalog-row,.clean-check-row,.handover-details,.routine-summary,.service-record-values,.settings-fieldset,.key-row,.utility-record,.api-endpoint,.api-endpoint-detail,.vehicle-history,.people-work-assignment,.service-report-review) {
+    border-color:var(--hub-line); border-radius:11px; color:var(--hub-ink);
+    background:color-mix(in srgb,var(--hub-surface-2) 38%,var(--hub-surface));
+  }
+  :root .hub-workspace .app-content :is(.section-heading,.form-actions,.service-dialog-heading,.service-attachments,.routine-item,.settings-table,.settings-table td,.today-task,.detail-grid,.schedule,.clean-filters,.today-task-actions) {
+    border-color:var(--hub-line);
+  }
+  :root .hub-workspace .app-content :is(.empty,.health-loading,.inline-note,.clean-access-note) {
+    color:var(--hub-muted); border-radius:12px; border-color:var(--hub-line);
+    background:color-mix(in srgb,var(--panel-blue) 5%,var(--hub-surface));
+  }
+  :root .hub-workspace .app-content :is(.module-icon,.device-icon,.people-completeness,.vehicle-plate) {
+    color:var(--panel-blue); background:color-mix(in srgb,var(--panel-blue) 11%,var(--hub-surface)); border-color:var(--hub-line);
+  }
+  :root .hub-workspace .app-content :is(.vehicle-plate,.today-task time,.people-sector-heading,.settings-table,.service-record-values,.integration-stats) { font-variant-numeric:tabular-nums; }
+  :root .hub-workspace .app-content :is(.panel,.settings-panel,.settings-card,.equipment-panel,.service-dialog) :is(input,select,textarea) { max-width:100%; }
+  :root .hub-workspace .app-content :is(.field,.search,.settings-panel,.endpoint-filters,.today-filters,.vehicles-filters,.service-toolbar,.clean-filters,.form-equipment)
+    :is(input:not([type=checkbox],[type=radio],[type=range],[type=hidden],[type=file],[type=submit],[type=color]),select,textarea):not([aria-invalid=true],.error) {
+    min-width:0; background-color:var(--control-bg); border-color:var(--control-border); color:var(--hub-ink);
+    border-radius:10px; font-family:var(--font-sans); caret-color:var(--hub-accent-ink);
+  }
+  :root .hub-workspace .app-content :is(.field,.search,.settings-panel,.service-toolbar) :is(input,textarea)::placeholder {
+    color:color-mix(in srgb,var(--hub-muted) 86%,var(--hub-surface)); opacity:1;
+  }
+  :root .hub-workspace .app-content :is(.field,.search,.settings-panel,.service-toolbar,.clean-filters) :is(input,select,textarea):focus-visible {
+    outline:2px solid var(--panel-blue); outline-offset:1px; box-shadow:0 0 0 5px var(--focus-ring);
+  }
+  :root .hub-workspace .app-content :is(a,button,summary):focus-visible { outline:2px solid var(--panel-blue); outline-offset:3px; }
+  :root .hub-workspace .app-content :is(input[type=checkbox],input[type=radio]) { accent-color:#d95112; }
+  :root .hub-workspace .app-content .button:not(.secondary,.danger,.ghost,.destructive,.success,.warning,.small,[aria-current],[aria-pressed],[disabled],.wa-tabs .button) {
+    color:#fff; border-color:#b5410c; background:var(--action-bg); font-weight:700; text-shadow:0 1px 2px #65240433;
+  }
+  :root .hub-workspace .app-content .button.secondary:not(.danger,.destructive,.active,[aria-pressed=true],[aria-current],.wa-tabs .button) {
+    background:var(--hub-surface-2); border:1px solid var(--hub-line); color:var(--hub-ink); font-weight:650;
+  }
+  :root .hub-workspace .app-content .button:disabled { cursor:not-allowed; opacity:.6; box-shadow:none; }
+  :root .hub-workspace .app-content :is(.health-button,.edit-action,.text-button):not(.danger,.destructive,.active,:disabled) {
+    color:var(--hub-accent-ink); text-underline-offset:4px;
+  }
+  :root .hub-workspace .app-content .pill.neutral { color:var(--hub-muted); background:var(--hub-surface-2); border:1px solid var(--hub-line); }
+}
+
+/* Recurrent controls, metrics and work queues. Status badges retain their own semantics. */
+@media screen {
+  :root .hub-workspace .app-content :is(.clean-tabs,.settings-tabs) {
+    display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:5px; margin-block:0 20px;
+    border-radius:12px; border:1px solid var(--hub-line); background:var(--hub-surface);
+  }
+  :root .hub-workspace .app-content :is(.clean-tabs,.settings-tabs) :is(a,button) {
+    color:var(--hub-muted); background:transparent; border:1px solid transparent; font-weight:650;
+    border-radius:9px; display:inline-flex; align-items:center; justify-content:center;
+    min-height:44px; padding:9px 13px; text-decoration:none;
+  }
+  :root .hub-workspace .app-content :is(.clean-tabs,.settings-tabs) :is(.active,[aria-current=page],[aria-selected=true],:hover) {
+    background:var(--hub-accent-soft); color:var(--hub-accent-ink); border-color:var(--hub-accent-line);
+  }
+  :root .hub-workspace .app-content :is(.today-summary,.integration-stats,.settings-grid,.health-summary,.service-cards,.module-grid,.clean-routines,.clean-locations) {
+    gap:clamp(12px,1.25vw,20px);
+  }
+  :root .hub-workspace .app-content :is(.today-counter,.health-summary-card,.work-orders-shell .stat,.integration-stats>div) {
+    --digit:var(--panel-blue); background:linear-gradient(125deg,color-mix(in srgb,var(--digit) 7%,transparent),transparent 60%),var(--panel-surface);
+    color:var(--hub-ink); border:1px solid var(--hub-line); border-radius:var(--panel-radius);
+    min-width:0; box-shadow:var(--panel-shadow); font-variant-numeric:tabular-nums;
+  }
+  :root .hub-workspace .app-content :is(.today-counter,.work-orders-shell .stat,.integration-stats>div):nth-child(3n+2) { --digit:var(--panel-warm); }
+  :root .hub-workspace .app-content :is(.today-counter,.work-orders-shell .stat,.integration-stats>div):nth-child(3n+3) { --digit:var(--panel-teal); }
+  :root .hub-workspace .app-content .today-counter.has-delay {
+    --digit:var(--late-ink,#b6353c); border-color:color-mix(in srgb,var(--digit) 51%,var(--hub-line));
+  }
+  :root[data-theme=dark] .hub-workspace .app-content .today-counter.has-delay { --digit:#ff94a4; }
+  :root .hub-workspace .app-content :is(.today-counter,.work-orders-shell .stat,.integration-stats>div)>:is(svg,strong) {
+    color:var(--digit); filter:drop-shadow(0 0 9px color-mix(in srgb,var(--digit) 25%,transparent));
+  }
+  :root .hub-workspace .app-content :is(.today-counter,.work-orders-shell .stat,.integration-stats>div)>strong,
+  :root .hub-workspace .app-content .health-summary-value {
+    font:750 clamp(24px,2vw,33px)/1.2 Manrope,var(--font-sans); letter-spacing:-.04em;
+  }
+  :root .hub-workspace .app-content .today-group>h2 { display:flex; gap:10px; align-items:center; }
+  :root .hub-workspace .app-content .today-group>h2::before { content:""; height:1em; width:3px; border-radius:3px; background:var(--panel-warm); }
+  :root .hub-workspace .app-content .today-task {
+    background:var(--panel-surface); border:1px solid var(--hub-line); border-radius:12px;
+    padding:clamp(14px,1.4vw,22px); margin-bottom:10px; min-width:0;
+  }
+  :root .hub-workspace .app-content .today-task h3 { font:700 16px/1.38 Manrope,var(--font-sans); color:var(--hub-ink); }
+  :root .hub-workspace .app-content :is(.today-task-info,.service-record-values,.api-endpoint-detail,.utility-record,.settings-message) { min-width:0; overflow-wrap:anywhere; }
+  :root .hub-workspace .app-content .settings-table th {
+    text-align:left; color:var(--hub-muted); background:var(--hub-surface-2); border-color:var(--hub-line);
+    font-size:12px; font-weight:700;
+  }
+  :root .hub-workspace .app-content .api-endpoint-toggle { color:var(--hub-ink); border-radius:10px; }
+  :root .hub-workspace .app-content :is(.settings-check,.settings-fieldset legend,.utility-record h3,.health-card-top h3,.key-row h3,.service-dialog-heading h3,.detail-grid dd,.module-card h3,.clean-location h2) { color:var(--hub-ink); }
+  :root .hub-workspace .app-content :is(.clean-inset small,.settings-card p,.module-card p,.clean-routines p,.routine-history small,.utility-record small,.detail-grid dt,.service-record-values dt,.equipment-row small) { color:var(--hub-muted); }
+  :root .hub-workspace .hub-mobile-admin a[aria-current] { color:var(--hub-accent-ink); background:var(--hub-accent-soft); }
+}
+@media screen and (hover:hover) {
+  :root .hub-workspace .app-content :is(.today-counter,.equipment-row,.module-card,.clean-location,.settings-grid a,.today-task,.api-endpoint):hover {
+    border-color:color-mix(in srgb,var(--panel-blue) 59%,var(--hub-line)); box-shadow:var(--panel-shadow),0 0 15px #409eff0d;
+  }
+  :root .hub-workspace .app-content .button.secondary:not(.danger,.destructive,:disabled,.wa-tabs .button):hover {
+    color:var(--hub-accent-ink); border-color:var(--hub-accent-line); background:var(--hub-accent-soft);
+  }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  :root .hub-workspace .app-content :is(.today-counter,.equipment-row,.module-card,.clean-location,.settings-grid a,.today-task,.api-endpoint) { transition:border-color .16s,box-shadow .16s; }
+}
+@media screen and (max-width:760px) {
+  :root .hub-workspace.app-workspace .app-content :is(.shell,.settings-shell,.integration-health) {
+    padding:16px var(--console-pad) 34px;
+  }
+  :root .hub-workspace .app-content :is(.settings-tabs,.clean-tabs) :is(a,button) { flex:1 1 auto; font-size:14px; padding-inline:11px; }
+  :root .hub-workspace .app-content :is(.today-task-actions,.service-dialog-heading,.settings-heading,.health-heading) { flex-wrap:wrap; gap:10px; }
+  :root .hub-workspace .app-content :is(.field,.search,.settings-panel,.service-toolbar,.clean-filters) :is(input:not([type=checkbox],[type=radio]),select,textarea) { font-size:16px; }
+  :root .hub-workspace .app-content :is(.page-title,.settings-heading,.today-filters,.health-heading) .button { min-height:44px; white-space:normal; }
+}
+/* The header's accent line and motion are shared by the internal summaries and navigation tiles. */
+@media screen {
+  :root .hub-workspace.executive-design .app-content :is(.stats>.stat,.today-counter,.occ-stat,.occ-report-totals>div,.health-summary-card,.integration-stats>div,.wa-cards>.panel.wa-card,.module-grid>.module-card,.settings-grid>.settings-card) {
+    --tile-fallback:var(--panel-blue,#2263a8);
+    --tile-color:var(--stat-ink,var(--wa-tone,var(--digit,var(--tile-fallback))));
+    position:relative;
+    background:radial-gradient(ellipse at 17% 110%,color-mix(in srgb,var(--tile-color) 10%,transparent),transparent 69%),var(--panel-surface);
+    border-radius:var(--panel-radius);
+  }
+  :root .hub-workspace.executive-design .app-content :is(.stats>.stat,.today-counter,.occ-stat,.occ-report-totals>div,.health-summary-card,.integration-stats>div,.wa-cards>.panel.wa-card,.module-grid>.module-card,.settings-grid>.settings-card):nth-child(3n+2) { --tile-fallback:var(--panel-warm,#b54e12); }
+  :root .hub-workspace.executive-design .app-content :is(.stats>.stat,.today-counter,.occ-stat,.occ-report-totals>div,.health-summary-card,.integration-stats>div,.wa-cards>.panel.wa-card,.module-grid>.module-card,.settings-grid>.settings-card):nth-child(3n+3) { --tile-fallback:var(--panel-teal,#07766c); }
+  :root .hub-workspace.executive-design .app-content :is(.stats>.stat,.today-counter,.occ-stat,.occ-report-totals>div,.health-summary-card,.integration-stats>div,.wa-cards>.panel.wa-card,.module-grid>.module-card,.settings-grid>.settings-card)::before {
+    content:""; position:absolute; height:1px; inset:0 18% auto; pointer-events:none;
+    background:linear-gradient(90deg,transparent,var(--tile-color),transparent); opacity:.68;
+  }
+  :root .hub-workspace.executive-design .app-content :is(.module-card>.module-icon,.settings-grid>.settings-card>svg,.stats>.stat>svg) {
+    color:var(--tile-color); filter:drop-shadow(0 0 8px color-mix(in srgb,currentColor 25%,transparent));
+  }
+  :root .hub-workspace.executive-design .app-content .module-card>.module-icon {
+    border:0; width:32px; height:32px; background:transparent;
+  }
+  :root .hub-workspace.executive-design .app-content .module-card>.module-icon svg { color:inherit; }
+  :root .hub-workspace.executive-design .app-content .module-card>a.button {
+    color:color-mix(in srgb,var(--tile-color) 76%,var(--hub-ink));
+    background:color-mix(in srgb,var(--tile-color) 9%,var(--hub-surface));
+    border:1px solid color-mix(in srgb,var(--tile-color) 33%,var(--hub-line)); box-shadow:none;
+  }
+  :root .hub-workspace.executive-design .app-content .module-card>a.button:is(:hover,:focus-visible) {
+    background:color-mix(in srgb,var(--tile-color) 18%,var(--hub-surface)); border-color:var(--tile-color);
+  }
+  :root[data-theme=dark] .hub-workspace.executive-design .app-content :is(.stats>.stat,.today-counter,.occ-stat,.integration-stats>div,.wa-cards>.wa-card)>strong {
+    text-shadow:0 0 14px color-mix(in srgb,var(--tile-color) 31%,transparent);
+  }
+  :root .hub-workspace.executive-design .app-content :is(.stats>.stat,.today-counter,.occ-stat,.occ-report-totals>div,.health-summary-card,.integration-stats>div,.wa-cards>.panel.wa-card,.module-grid>.module-card,.settings-grid>.settings-card):is(:focus-visible,:has(:focus-visible)) { border-color:var(--tile-color); }
+}
+@media screen and (hover:hover) {
+  :root .hub-workspace.executive-design .app-content :is(.stats>.stat,.today-counter,.occ-stat,.occ-report-totals>div,.health-summary-card,.integration-stats>div,.wa-cards>.panel.wa-card,.module-grid>.module-card,.settings-grid>.settings-card):hover {
+    box-shadow:var(--panel-shadow),0 0 16px color-mix(in srgb,var(--tile-color) 9%,transparent);
+    border-color:color-mix(in srgb,var(--tile-color) 58%,var(--hub-line));
+  }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  :root .hub-workspace.executive-design .app-content :is(.stats>.stat,.today-counter,.occ-stat,.occ-report-totals>div,.health-summary-card,.integration-stats>div,.wa-cards>.panel.wa-card,.module-grid>.module-card,.settings-grid>.settings-card) { transition:transform .2s,box-shadow .2s,border-color .2s; }
+  @media (hover:hover) {
+    :root .hub-workspace.executive-design .app-content :is(.stats>.stat,.today-counter,.occ-stat,.occ-report-totals>div,.health-summary-card,.integration-stats>div,.wa-cards>.panel.wa-card,.module-grid>.module-card,.settings-grid>.settings-card):hover { transform:translateY(-2px); }
+  }
+}

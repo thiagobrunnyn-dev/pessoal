@@ -5,8 +5,13 @@ import type { ConnectorBinding } from "../lib/connector-contract.mjs";
 import { sitesPasswordIdentity } from "../lib/sites-password-identity";
 import { resolvePasswordSession } from "../lib/supabase-auth";
 
+import { serveHomeImage } from "./home-images";
+
 export default {
   async fetch(request: Request, env: Cloudflare.Env, ctx: ExecutionContext<{ CONNECTORS?: ConnectorBinding }>) {
+    const image = serveHomeImage(request);
+    if (image) return image;
+
     let binding = ctx.props?.CONNECTORS;
     // Local preview emulates the same request-scoped capability. This branch and
     // the auxiliary service binding are absent from production builds.
@@ -26,11 +31,22 @@ export default {
         },
       };
     }
-    if(!env.DB)return new Response('Serviço temporariamente indisponível.',{status:503});
     const passwordMode = env.MOBILIZA_SUPABASE_AUTH === '1';
-    const passwordIdentity = passwordMode ? await resolvePasswordSession(request, env).catch(() => null) : null;
+    let passwordIdentity = null;
+    try {
+      if (!env.DB) throw new Error("Missing database binding");
+      if (passwordMode) passwordIdentity = await resolvePasswordSession(request, env);
+    } catch {
+      // An unavailable session store is not proof that the user signed out.
+      // Do not run a protected handler or fall back to the native identity.
+      const error = 'Não foi possível verificar o acesso agora. Tente novamente em instantes.';
+      const options = {status: 503, headers: {'Cache-Control': 'private, no-store', 'Retry-After': '5'}};
+      return new URL(request.url).pathname.startsWith('/api/')
+        ? Response.json({error}, options)
+        : new Response(error, options);
+    }
     // The Sites dispatcher still supplies native identity for legacy sessions.
     request = sitesPasswordIdentity(request, passwordIdentity, passwordMode);
-    return runWithRegionalAccess(request, env.DB, () => runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx)));
+    return runWithRegionalAccess(request, env.DB, () => runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx)), {MOBILIZA_MAINTENANCE_WORKSITES:env.MOBILIZA_MAINTENANCE_WORKSITES});
   },
 };

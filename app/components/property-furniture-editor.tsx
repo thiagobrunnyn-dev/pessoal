@@ -1,4 +1,5 @@
 'use client';
+import {appendPdfProposals,type InventoryPdfProposal} from '../../lib/inspection-pdf-proposals';
 import {standardEnvironmentMatch,standardItemDefinition,matchesStandardItem} from '../../lib/furniture-standard';
 import FurnitureStandardPicker from './furniture-standard-picker';
 import {furnitureDetails} from '../../lib/furniture-details';
@@ -27,8 +28,10 @@ function mergeDraft<T extends {id: string}>(original: T[], draft: T[], current: 
   return [...merged, ...draft.filter(row => !original.some(value => value.id === row.id) && !current.some(value => value.id === row.id))];
 }
 
-export default function FurnitureStructureDialog({propertyId, furniture, onClose, onSaved,initialStandard=false}: {initialStandard?:boolean;propertyId: string; furniture: Furniture | null; onClose: () => void; onSaved: () => Promise<void>}) {
-  const dialog = useRef<HTMLDialogElement>(null),standardEnvironmentIds=useRef(new Set<string>());
+export default function FurnitureStructureDialog({propertyId, furniture, onClose, onSaved,initialStandard=false,initialPdf=[]}: {initialPdf?:InventoryPdfProposal[];initialStandard?:boolean;propertyId: string; furniture: Furniture | null; onClose: () => void; onSaved: () => Promise<void>}) {
+  const pdfApplied=useRef(false);
+ const [pdfNotice,setPdfNotice]=useState('');
+ const dialog = useRef<HTMLDialogElement>(null),standardEnvironmentIds=useRef(new Set<string>());
   const [standardOpen,setStandardOpen]=useState(initialStandard);
   const [baseline, setBaseline] = useState(furniture);
   const [environments, setEnvironments] = useState<MobilizationEnvironment[]>(() => furniture?.environments.map(row => ({...row})) ?? []);
@@ -46,6 +49,7 @@ export default function FurnitureStructureDialog({propertyId, furniture, onClose
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
     window.addEventListener('beforeunload', warn); return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+  useEffect(()=>{if(pdfApplied.current||!initialPdf.length)return;pdfApplied.current=true;const draft=appendPdfProposals(environments,items,initialPdf,(p,environment_id)=>({id:crypto.randomUUID(),label:p.item.name,environment_id,planned:p.item.quantity==null?'':String(p.item.quantity),checked:'',condition:p.item.condition,note:`Referência do PDF ${p.sourceCode}, página ${p.item.page}. Quantidade prevista trazida do laudo; disponível atual não conferido. ${p.item.note}`.slice(0,2000)}));setEnvironments(draft.environments);setItems(draft.items);setPdfNotice(`${draft.added} sugestões adicionadas ao rascunho; ${draft.skipped} repetidas ou acima do limite foram ignoradas. Itens existentes preservados.`);setNote('Inclusão aditiva de sugestões de PDF, conferidas no inventário.');if(draft.added)changed();},[]);
   const savedEnvironmentIds = new Set(baseline?.environments.map(row => row.id));
   const savedItemIds = new Set(baseline?.equipment.map(row => row.id));
   function changed() { requestId.current = crypto.randomUUID(); setDirty(true); setConfirmed(false); }
@@ -72,6 +76,7 @@ export default function FurnitureStructureDialog({propertyId, furniture, onClose
   }
   function useLatest() {
     if (!latest) return;
+    if(initialPdf.length){setError('A lista mudou durante a revisão. Feche este rascunho, atualize a mobília e selecione novamente as sugestões do PDF para evitar duplicação.');return;}
     const originalEnvironments=baseline?.environments??[],originalItems=draftItems(baseline?.equipment??[]),currentItems=draftItems(latest.equipment),map=new Map<string,string>();
     for(const environment of environments){if(originalEnvironments.some(row=>row.id===environment.id)||!standardEnvironmentIds.current.has(environment.id))continue;const saved=latest.environments.find(row=>standardEnvironmentMatch(row.label,environment.label)&&row.kind===environment.kind);if(saved)map.set(environment.id,saved.id);}
     const nextEnvironments=mergeDraft(originalEnvironments,environments.filter(row=>!map.has(row.id)),latest.environments);
@@ -111,6 +116,7 @@ export default function FurnitureStructureDialog({propertyId, furniture, onClose
   const groups = [...environments, {id: '', label: 'Geral do imóvel'}];
   return createPortal(<dialog ref={dialog} className="pf-dialog pf-structure-dialog" aria-labelledby="pf-structure-title" onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
     <div className="pf-heading"><div><h2 id="pf-structure-title">{baseline ? 'Editar mobília' : 'Cadastrar mobília'}</h2><p className="muted">Ambientes e itens deste imóvel</p></div><button type="button" className="button secondary pf-compact" disabled={busy || checking} onClick={close} aria-label="Fechar edição da mobília"><X size={18}/>Fechar</button></div>
+    {pdfNotice&&<p className="inline-note" role="status">{pdfNotice}</p>}
     <p className="pf-help">{baseline?.source_kind === 'mobilization' || baseline && baseline.source_kind !== 'property' ? 'As alterações ficam na mobilização de origem e no histórico, mantendo as fotos dos itens.' : 'A lista fica vinculada a este imóvel. Depois de salvar, use Editar item para adicionar fotos.'}</p>
     {!standardOpen&&<button type="button" className="button secondary pf-compact" disabled={busy||checking} onClick={()=>setStandardOpen(true)}>Aplicar lista padrão</button>}
     {standardOpen&&<FurnitureStandardPicker environments={environments} items={items} disabled={busy||checking} onClose={()=>setStandardOpen(false)} onApply={plan=>{plan.environments.forEach(row=>standardEnvironmentIds.current.add(row.id));setEnvironments(rows=>[...rows,...plan.environments]);setItems(rows=>[...rows,...draftItems(plan.items.map(item=>({...item,photo_count:0})))]);setStandardOpen(false);changed();}}/>}

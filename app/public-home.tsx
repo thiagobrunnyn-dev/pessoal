@@ -1,6 +1,8 @@
+import {CommercialWhatsApp} from './contact-whatsapp';
 import type {CSSProperties} from 'react';
-import {ArrowRight, ArrowUp, LayoutDashboard, LogIn, ShoppingCart, Wrench} from 'lucide-react';
-import {AssistantDemo, AssistantOpenButton, BriefForm, HomeMotion, HomeNav, PanelVideo, SolutionsBoard} from './public-home-interactive';
+import {ArrowRight, ArrowUp} from 'lucide-react';
+import {AssistantDemo, AssistantOpenButton, HomeMotion, HomeNav, PanelVideo, SolutionsBoard} from './public-home-interactive';
+import {HOME_THEME_INIT} from './public-home-theme';
 import styles from './public-home.module.css';
 
 /**
@@ -28,6 +30,17 @@ const ASSISTANT_EXAMPLES = [
   {mark: '+', title: 'Mais de uma solução', detail: 'Organize diferentes necessidades em um único resumo local.'},
 ];
 
+// Historical references transcribed from the Mobíliza institutional portfolios.
+// These names and states do not assert currently active contracts or branches.
+const HISTORICAL_CLIENTS = ['Geosol', 'Grupo Geopar', 'Layne do Brasil', 'Komatsu', 'Priner', 'Conorte', 'DrillGeo Sondagens', 'Milplan Engenharia', 'RIP', 'MIP Engenharia', 'Empa', 'Sotreq', 'Construtora Barbosa Mello', 'Rumo Engenharia', 'Civil Master', 'Andrade Gutierrez', 'Construtora Ápia'];
+const CLIENT_LOGOS = ['geosol', 'geopar', 'layne', 'komatsu', 'priner', 'conorte', 'drillgeo', 'milplan', 'rip', 'mip', 'empa', 'sotreq', 'barbosa-mello', 'rumo', 'civil-master', 'andrade-gutierrez', 'apia'];
+const EXPERIENCE_STATES = [
+  {code: 'PA', name: 'Pará', region: 'Norte'},
+  {code: 'MA', name: 'Maranhão', region: 'Nordeste'},
+  {code: 'MG', name: 'Minas Gerais', region: 'Sudeste'},
+  {code: 'GO', name: 'Goiás', region: 'Centro-Oeste'},
+];
+
 /** Looping details drawn over each still scene; they are decoration and carry no information. */
 function SceneLife({scene}: {scene: 'stay' | 'laundry' | 'maintenance'}) {
   if (scene === 'stay') return <><span className={styles.windowShimmer}/><span className={styles.lampGlow}/><span className={styles.sunSweep}/></>;
@@ -37,15 +50,15 @@ function SceneLife({scene}: {scene: 'stay' | 'laundry' | 'maintenance'}) {
 
 export default function PublicHome({signInHref}: {signInHref: string}) {
   return (
-    <div className={styles.home} id="inicio" data-home-root>
-      {/* This page keeps its own light palette whatever look the panel uses: the attribute is
-          reset before anything paints. */}
-      <script dangerouslySetInnerHTML={{__html: "document.documentElement.dataset.theme='light'"}}/>
+    <div className={styles.home} id="inicio" data-home-root data-home-theme="light" suppressHydrationWarning>
+      {/* Keep the panel palette out of the institutional home; restore the independent site choice before paint. */}
+      <script dangerouslySetInnerHTML={{__html: HOME_THEME_INIT}}/>
       <a className={styles.skipLink} href="#conteudo">Ir para o conteúdo</a>
       <HomeMotion/>
       <header className={styles.header}>
         <a className={styles.brand} href="#inicio" aria-label="Mobíliza, início">
-          <img src="/mobiliza-logo-0cff20bedde7.jpeg" alt="Mobíliza Facilities" width={150} height={66}/>
+          <img className={styles.logoDay} src="/mobiliza-institucional-dia.webp" alt="Mobíliza Facilities" width={150} height={66}/>
+          <img className={styles.logoNight} src="/mobiliza-institucional-noite.webp" alt="Mobíliza Facilities" width={150} height={66} loading="lazy"/>
         </a>
         <HomeNav signInHref={signInHref}/>
       </header>
@@ -58,7 +71,6 @@ export default function PublicHome({signInHref}: {signInHref: string}) {
             <p className={styles.intro}>Hospedagem corporativa, lavanderia industrial e manutenção para apoiar equipes e empresas.</p>
             <div className={styles.heroActions}>
               <a className={styles.btn} href="#solucoes">Conheça nossas soluções <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/></a>
-              <a className={`${styles.btn} ${styles.btnGhost} ${styles.onDark}`} href={signInHref} target="_top"><LogIn size={17} aria-hidden="true"/> Entrar no painel</a>
             </div>
             <div className={styles.heroBottom}><span>Hospedagem</span><i/><span>Facilities</span><i/><span>Manutenção</span></div>
           </div>
@@ -76,12 +88,12 @@ export default function PublicHome({signInHref}: {signInHref: string}) {
           </div>
         </section>
 
-        <div className={styles.serviceStrip}>
-          <p>O apoio certo, em cada frente.</p>
-          <span><small>01 /</small><strong>Hospedar</strong></span>
-          <span><small>02 /</small><strong>Cuidar</strong></span>
-          <span><small>03 /</small><strong>Manter</strong></span>
-        </div>
+        <section className={styles.serviceStrip} aria-labelledby="care-title">
+          <div className={styles.stripIntro}><p className={styles.eyebrow}>Soluções integradas</p><h2 id="care-title">Cuidar da sua equipe.<br/>Apoiar sua operação.</h2></div>
+          <div className={styles.stripItem}><h3>Hospedagem</h3><p>Um lugar para descansar e se sentir bem, mesmo longe de casa.</p></div>
+          <div className={styles.stripItem}><h3>Facilities</h3><p>Apoio à rotina, com atenção às pessoas e aos espaços que elas utilizam.</p></div>
+          <div className={styles.stripItem}><h3>Manutenção</h3><p>Cuidado com ambientes e equipamentos para apoiar cada jornada.</p></div>
+        </section>
 
         <section className={`${styles.section} ${styles.about}`} id="mobiliza" aria-labelledby="about-title">
           <p className={styles.eyebrow}>A Mobíliza</p>
@@ -160,44 +172,35 @@ export default function PublicHome({signInHref}: {signInHref: string}) {
           </div>
         </section>
 
-        <section className={`${styles.section} ${styles.portal}`} id="solicitacoes" aria-labelledby="portal-title">
+        <section className={`${styles.section} ${styles.experience}`} id="trajetoria" aria-labelledby="experience-title">
           <div className={styles.sectionHeading} data-reveal>
             <div>
-              <p className={styles.eyebrow}>Portal da operação</p>
-              <h2 id="portal-title">Já é atendido pela Mobíliza?<br/><em>Acesse por aqui.</em></h2>
+              <p className={styles.eyebrow}>Experiência que aproxima</p>
+              <h2 id="experience-title">Uma trajetória construída<br/><em>em quatro estados.</em></h2>
             </div>
-            <p>Abra uma solicitação sem login ou entre no painel da equipe.</p>
+            <p>De Canaã dos Carajás a outras regiões do Brasil,<br/>apoiando equipes e operações ao longo da nossa história.</p>
           </div>
-          <div className={styles.portalGrid} data-reveal>
-            <a className={styles.portalCard} href="/formularios/manutencao">
-              <Wrench size={30} strokeWidth={1.4} aria-hidden="true"/>
-              <h3>Solicitar manutenção</h3>
-              <p>Informe o local e descreva o que precisa de atendimento.</p>
-              <span>Abrir formulário <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/></span>
-            </a>
-            <a className={styles.portalCard} href="/formularios/compra">
-              <ShoppingCart size={30} strokeWidth={1.4} aria-hidden="true"/>
-              <h3>Pedir uma compra</h3>
-              <p>Indique os itens, as quantidades e a obra que precisa da compra.</p>
-              <span>Abrir formulário <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/></span>
-            </a>
-            <a className={`${styles.portalCard} ${styles.portalLogin}`} href={signInHref} target="_top">
-              <LayoutDashboard size={30} strokeWidth={1.4} aria-hidden="true"/>
-              <h3>Entrar no painel</h3>
-              <p>Acesso da equipe a imóveis, ocupação, manutenção, limpeza e solicitações.</p>
-              <span>Entrar <ArrowRight size={17} strokeWidth={1.8} aria-hidden="true"/></span>
-            </a>
+          <ul className={styles.stateGrid} aria-label="Estados que fazem parte da nossa trajetória" data-reveal>
+            {EXPERIENCE_STATES.map(state => <li key={state.code}><span>{state.code}</span><div><h3>{state.name}</h3><p>Região {state.region}</p></div></li>)}
+          </ul>
+          <div className={styles.clientsHeading} id="clientes" data-reveal>
+            <p className={styles.eyebrow}>Relações construídas ao longo do caminho</p>
+            <h3>Clientes que fazem parte<br/>da nossa história.</h3>
+            <p>Cada operação atendida faz parte da experiência que trazemos para o próximo desafio.</p>
           </div>
+          <ul className={styles.clientGrid} aria-label="Clientes apresentados no portfólio institucional" data-reveal>
+            {HISTORICAL_CLIENTS.map((name, index) => <li key={name}><img src={`/clientes/${CLIENT_LOGOS[index]}.png`} alt={`Logo de ${name}`} width={220} height={90} loading="lazy"/><span>{name}</span></li>)}
+          </ul>
+          <p className={styles.historyNote}>Referências da trajetória apresentada no portfólio institucional. A relação não representa necessariamente contratos ativos ou unidades em funcionamento hoje.</p>
         </section>
 
         <section className={`${styles.section} ${styles.contact}`} id="contato" aria-labelledby="contact-title">
           <div data-reveal>
             <p className={styles.eyebrow}>Vamos conversar</p>
             <h2 id="contact-title">Vamos falar sobre<br/><em>sua operação?</em></h2>
-            <p>Informe o serviço, o local e o período desejado.</p>
-            <p className={styles.demoNote}>Canal comercial a confirmar.<br/>Por enquanto, nenhuma mensagem é enviada por esta página.</p>
+            <p>Conte o que sua operação precisa. Nossa equipe comercial ajuda você a encontrar a solução certa.</p>
+            <CommercialWhatsApp/>
           </div>
-          <div data-reveal><BriefForm/></div>
         </section>
       </main>
 
@@ -208,7 +211,6 @@ export default function PublicHome({signInHref}: {signInHref: string}) {
           <a href="#mobiliza">A Mobíliza</a>
           <a href="#solucoes">Soluções</a>
           <a href="#contato">Contato</a>
-          <a href={signInHref} target="_top">Entrar no painel</a>
         </div>
         <small><span>Mobíliza Facilities · Canaã dos Carajás, PA</span><a href="#inicio">Voltar ao início <ArrowUp size={14} aria-hidden="true"/></a></small>
       </footer>

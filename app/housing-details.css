@@ -1,0 +1,247 @@
+/* Inner property screens. Portal dialogs live outside .hub-workspace, so their
+   internal sections need their own light and dark palette fallbacks. */
+@media screen {
+  :root[data-theme] :is(.property-sheet,.property-import,.occ-shell,.mural-shell,
+    .handover-shell,.mobilizations-shell,.property-create-fields,.facade-dialog,
+    .pf-dialog,.piv-dialog,.occ-editor) {
+    --detail-blue: color-mix(in srgb,var(--panel-blue,#2a78d6) 71%,var(--hub-ink));
+    --detail-edge: color-mix(in srgb,var(--detail-blue) 31%,var(--hub-line));
+    --detail-wash: color-mix(in srgb,var(--detail-blue) 7%,var(--hub-surface));
+    --detail-inset: color-mix(in srgb,var(--hub-surface-2) 55%,var(--hub-surface));
+    --detail-space: clamp(12px,1.08vw,18px);
+  }
+  :root[data-theme=dark] body > :is(.pf-dialog,.piv-dialog,.facade-dialog,.occ-editor) {
+    --detail-blue: #9acfff;
+    --detail-edge: #2f5173;
+    --detail-wash: #10253e;
+    --detail-inset: #102139;
+  }
+
+  /* Property facts, location and the expandable QR section. No image filters,
+     and no changes inside the maps, QR code, signature or photo previews. */
+  :root .hub-workspace .app-content :is(.property-location-details,
+    .occ-import-room,.occ-guest-form,
+    .pdf-inventory-proposals,.property-sheet .guest-channel-qr,.pi-acknowledgement,
+    .mural-version,.mobilization-snapshot-values,.mobilization-edit-item) {
+    min-width:0;
+    border:1px solid var(--hub-line);
+    border-radius:11px;
+    padding:var(--detail-space,14px);
+    color:var(--hub-ink);
+    background:var(--detail-inset,var(--hub-surface-2));
+  }
+  :root .hub-workspace .app-content .property-location .property-catalog-summary dl { margin-bottom:0; }
+  :root .hub-workspace .app-content .property-location .property-location-details { padding-block:4px; }
+  :root .hub-workspace .app-content .property-location .property-location-details[open] { padding-bottom:var(--detail-space,14px); }
+  :root .hub-workspace .property-sheet :is(.property-facade-heading h2,.property-sheet-heading h2,.pdf-import-heading h2,
+    .piv-heading h2,.pf-heading h2,.service-inline h2,.occ-section-heading h2,.return-top h2),
+  :root .hub-workspace .app-content :is(.mural-documental-header h2,.mural-list-heading h2,.mural-form h2) {
+    color:var(--hub-ink); font:750 clamp(18px,1.6vw,23px)/1.3 Manrope,var(--font-sans);
+    letter-spacing:-.032em; overflow-wrap:anywhere;
+  }
+  :root .hub-workspace .app-content :is(.property-location-details,.pdf-inventory-proposals,.pdf-import-record details,
+    .mural-history details,.return-history,.mobilization-property,.mobilization-snapshot)>summary,
+  :root .hub-workspace #canal-solicitacoes details>summary {
+    font:650 14px/1.45 var(--font-sans);
+    color:var(--detail-blue,var(--hub-ink));
+    min-height:44px;
+    padding-block:12px;
+    overflow-wrap:anywhere;
+    cursor:pointer;
+  }
+  :root .hub-workspace .app-content :is(.property-location-details,.pdf-inventory-proposals,.mural-history details,.mobilization-property,.mobilization-snapshot)[open]>summary,
+  :root .hub-workspace #canal-solicitacoes details[open]>summary { color:var(--hub-accent-ink); }
+  :root .hub-workspace .property-sheet :is(.property-address-line,.property-location-details .muted,
+    .pf-help,.pf-note,.piv-help,.piv-row small,.pdf-import-record>p) {
+    color:var(--hub-muted); font-size:14px; line-height:1.55;
+  }
+  :root .hub-workspace #canal-solicitacoes details { margin-top:12px; border-top:1px solid var(--hub-line); }
+  :root .hub-workspace #canal-solicitacoes summary svg { vertical-align:middle; margin-inline:5px; }
+  :root .hub-workspace #canal-solicitacoes details p { line-height:1.55; margin-block:10px; }
+  :root .hub-workspace #canal-solicitacoes .guest-channel-qr { margin-top:16px; }
+  :root .hub-workspace #canal-solicitacoes .guest-channel-qr p a { color:var(--detail-blue); text-underline-offset:3px; }
+  :root .hub-workspace .property-sheet .property-return .return-primary {
+    background:var(--action-bg); color:white; border-color:#b5410c; border-radius:11px;
+  }
+  :root .hub-workspace .property-sheet .return-form input:not([hidden]) {
+    border-color:var(--control-border); background:var(--control-bg); border-radius:10px;
+  }
+  :root .hub-workspace .app-content :is(.return-form,.property-catalog-summary,.return-fields)>* { min-width:0; }
+  :root .hub-workspace .property-import :is(.pi-card,.pi-source-note) {
+    background:var(--detail-inset); color:var(--hub-ink); border-radius:11px;
+  }
+  :root .hub-workspace .property-import .pi-card:not(.pi-card-invalid,.pi-card-duplicate) { border-color:var(--hub-line); }
+  :root .hub-workspace .property-import :is(.pi-fields dt,.pi-counts,.pi-source summary) { color:var(--hub-muted); }
+  :root .hub-workspace .property-import input[type=file] {
+    border-color:var(--control-border); background:var(--control-bg); color:var(--hub-ink);
+  }
+  :root[data-theme] body :is(.property-create-photo,.facade-dialog) fieldset.clean-inset {
+    border:1px solid var(--detail-edge); background:var(--detail-wash);
+    color:var(--hub-ink); border-radius:11px; padding:var(--detail-space,14px);
+  }
+  :root[data-theme] body :is(.property-create-photo,.facade-dialog) fieldset.clean-inset legend {
+    font-weight:700; color:var(--detail-blue);
+  }
+  :root .hub-workspace .property-detail-facade-panel .identification-photo {
+    border:1px solid var(--detail-edge); background:var(--detail-inset);
+  }
+  :root .hub-workspace .property-detail-facade-panel .identification-photo span {
+    background:var(--hub-surface); color:var(--detail-blue);
+  }
+
+  /* Rooms, check-in and the inline calendar for changing arrival dates. */
+  :root .hub-workspace .app-content .occ-room-card .occ-stay-actions {
+    grid-column:1/-1; display:flex; flex-flow:row wrap; gap:7px; margin-top:5px;
+  }
+  :root .hub-workspace .app-content .occ-room-card .occ-checkout {
+    padding:8px 11px;
+    flex:1 1 auto;
+    justify-content:center;
+    border:1px solid var(--detail-edge);
+    border-radius:9px;
+    background:var(--detail-wash);
+    color:var(--detail-blue);
+    font:650 13px/1.35 var(--font-sans);
+  }
+  :root .hub-workspace .app-content .occ-checkout svg { flex:none; }
+  :root .hub-workspace .app-content .occ-person :is(small,.occ-stay-meta span:not(.occ-overdue)) { color:var(--hub-muted); }
+  :root .hub-workspace .app-content .occ-person .occ-overdue { color:var(--late-ink); }
+  :root .hub-workspace .app-content :is(.occ-room-photo-name,.occ-guest-form small,
+    .occ-import-guest small,.occ-report-table tbody th span,.occ-history li p,.occ-history li span) {
+    color:var(--hub-muted); line-height:1.5;
+  }
+  :root .hub-workspace .app-content :is(.occ-history li,.occ-import-house,.occ-import-guest,
+    .occ-report-table td,.occ-report-table th) { border-color:var(--hub-line); }
+  :root .hub-workspace .app-content :is(.occ-history li small,.occ-history summary svg,.occ-report summary svg) {
+    color:var(--hub-accent-ink);
+  }
+  :root .hub-workspace .occ-shell .occ-report-table-wrap { border:1px solid var(--hub-line); border-radius:11px; }
+  :root .hub-workspace .occ-shell .occ-report-table :is(thead,tfoot) { background:var(--detail-inset); color:var(--hub-ink); }
+  :root .hub-workspace .occ-shell .occ-report-table tfoot td { color:var(--detail-blue); }
+  :root .hub-workspace .occ-shell .occ-import-review {
+    color:var(--alert-ink); background:var(--alert-bg); border-color:var(--alert-line);
+  }
+  :root[data-theme] .occ-editor .occ-form-context {
+    background:var(--hub-accent-soft); border:1px solid var(--hub-accent-line);
+    padding:14px; color:var(--hub-ink); border-radius:11px;
+  }
+  :root[data-theme] .occ-editor .occ-form-context>svg { color:var(--hub-accent-ink); }
+  :root[data-theme] .occ-editor :is(.occ-selected-person,.occ-date-calendar,.occ-guest-form) {
+    min-width:0; border:1px solid var(--detail-edge); border-radius:11px;
+    background:var(--detail-wash); color:var(--hub-ink);
+  }
+  :root[data-theme] .occ-editor :is(.occ-form-context span,.occ-selected-person span,.occ-date-grid>span,.occ-help) {
+    color:var(--hub-muted);
+  }
+  :root[data-theme] .occ-editor .occ-date-day {
+    border-radius:8px; color:var(--hub-ink); font-weight:600; font-variant-numeric:tabular-nums;
+  }
+  :root[data-theme] .occ-editor .occ-date-day[aria-current=date] { border-color:var(--detail-blue); }
+  :root[data-theme] .occ-editor .occ-date-day[aria-pressed=true] {
+    background:#b5410c; border-color:#b5410c; color:white; font-weight:750;
+  }
+  :root[data-theme] .occ-editor .occ-final-check,
+  :root .hub-workspace .app-content .mural-form .mural-confirm {
+    min-height:44px; padding:12px; border-radius:10px; background:var(--detail-inset);
+    color:var(--hub-ink); border:1px solid var(--hub-line);
+  }
+  :root[data-theme] .occ-editor .occ-final-check:has(input:checked),
+  :root .hub-workspace .app-content .mural-form .mural-confirm:has(input:checked) {
+    background:var(--detail-wash); border-color:var(--detail-edge);
+  }
+
+  /* Furniture, inspection history and nested editing panels. */
+  :root[data-theme] body :is(dialog.pf-dialog,dialog.piv-dialog) :is(.pf-draft-item,
+    .piv-environment,.piv-summary>div,.piv-photo-grid figure,.pf-photo-grid figure) {
+    background:var(--detail-inset); color:var(--hub-ink);
+    border:1px solid var(--hub-line); border-radius:11px;
+  }
+  :root[data-theme] body .piv-dialog .piv-summary { gap:10px; }
+  :root[data-theme] body .piv-dialog .piv-summary>div { padding:12px; }
+  :root[data-theme] body .piv-dialog .piv-environment .piv-item {
+    background:var(--hub-surface); color:var(--hub-ink);
+    border-color:var(--hub-line); border-radius:10px;
+  }
+  :root[data-theme] body :is(.pf-dialog,.piv-dialog) :is(.pf-help,.piv-help,.pf-draft-item>small,
+    .pf-photo-grid figcaption small,.piv-item-details dt,.piv-summary dt) {
+    color:var(--hub-muted); line-height:1.55;
+  }
+  :root[data-theme] body :is(.pf-dialog,.piv-dialog) :is(.piv-section,.pf-draft-environment,.piv-history li) {
+    border-color:var(--hub-line);
+  }
+  :root[data-theme] body :is(.pf-dialog,.piv-dialog) :is(.piv-environment h3,.piv-section h3,.pf-draft-heading h3) {
+    font:700 17px/1.45 Manrope,var(--font-sans); letter-spacing:-.025em; color:var(--hub-ink);
+  }
+  :root[data-theme] body :is(.pf-dialog,.piv-dialog) :is(.piv-item summary,.pf-item-details>summary,.piv-source-link) {
+    color:var(--detail-blue); font-weight:650; text-underline-offset:3px;
+  }
+  :root[data-theme] body :is(.pf-dialog,.piv-dialog) :is(.pf-resume,.piv-snapshot,.piv-warning),
+  :root .hub-workspace .app-content .property-sheet .piv-warning {
+    background:var(--alert-bg); color:var(--alert-ink); border-color:var(--alert-line); border-radius:10px;
+  }
+  :root[data-theme] body .piv-dialog .piv-snapshot { border-left-color:var(--hub-accent-ink); }
+  :root[data-theme] body .pf-structure-dialog .pf-draft-item input:disabled {
+    background:var(--hub-surface-2); color:var(--hub-muted);
+  }
+  :root[data-theme] body .pf-structure-dialog .form-actions { background:var(--hub-surface); border-color:var(--hub-line); }
+  :root .hub-workspace .app-content .property-furniture .pf-standard {
+    background:var(--detail-wash); border-color:var(--detail-edge); color:var(--hub-ink);
+  }
+  :root .hub-workspace .app-content .property-furniture .pf-missing { color:var(--late-ink); }
+  :root .hub-workspace .app-content .property-sheet :is(.pdf-import-record h3,.pf-environment h3,.piv-row h3,.pf-item h4) {
+    font-family:Manrope,var(--font-sans); color:var(--hub-ink); letter-spacing:-.018em; overflow-wrap:anywhere;
+  }
+
+  /* Movements and the document editor, including documents embedded in a property. */
+  :root .hub-workspace .app-content .mural-file {
+    border-color:var(--detail-edge); border-radius:11px; color:var(--hub-ink); background:var(--detail-wash);
+  }
+  :root .hub-workspace .app-content .mural-version { margin-block:10px; }
+  :root .hub-workspace .app-content :is(.mural-version small,.mural-version p,.mural-context,.mural-file small,
+    .mural-history details p,.mobilization-read-list small,.mobilization-help) {
+    color:var(--hub-muted); line-height:1.55;
+  }
+  :root .hub-workspace .app-content .mural-header-actions .admin-menu nav {
+    padding:5px; background:var(--hub-surface);
+    border:1px solid var(--hub-line); border-radius:12px; box-shadow:var(--panel-shadow);
+  }
+  :root .hub-workspace .app-content .mural-header-actions .admin-menu nav button {
+    background:transparent; color:var(--hub-ink); border-radius:9px; font-weight:600;
+  }
+  :root .hub-workspace .app-content .mural-header-actions .admin-menu nav button:is(:focus-visible,:hover) {
+    background:var(--detail-wash); color:var(--detail-blue);
+  }
+  :root .hub-workspace .app-content :is(.mobilization-section,.mobilization-summary-environment,
+    .mobilization-read-list li,.mobilization-form-property,.mural-history details) { border-color:var(--hub-line); }
+  :root .hub-workspace .app-content .mobilization-photos>button {
+    background:var(--detail-inset); color:var(--hub-ink); border-color:var(--hub-line); border-radius:10px;
+  }
+}
+
+@media screen and (hover:hover) {
+  :root .hub-workspace .app-content .occ-room-card .occ-checkout:not(:disabled):hover,
+  :root[data-theme] .occ-editor .occ-date-day:not(:disabled,[aria-pressed=true]):hover {
+    border-color:var(--hub-accent-line); background:var(--hub-accent-soft); color:var(--hub-accent-ink);
+  }
+}
+@media screen and (max-width:680px) {
+  :root .hub-workspace .app-content :is(.mural-header-actions,.mural-list-heading,.mural-batch-file,
+    .pf-source-context,.pf-heading,.pf-item-top,.piv-heading,.property-sheet-heading,
+    .mobilization-form-panel>.section-heading,.mobilization-edit-item .section-heading) { flex-wrap:wrap; }
+  :root .hub-workspace .app-content :is(.mural-header-actions,.mural-list-heading,.pf-item-top,
+    .pdf-import-record,.pf-heading,.return-form,.mobilization-form-panel,.guest-channel-qr) :is(.button,.return-primary,.return-secondary) {
+    min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  }
+  :root .hub-workspace .app-content .property-sheet .return-fields { grid-template-columns:minmax(0,1fr); }
+  :root .hub-workspace .app-content .property-sheet .return-fields input { font-size:16px; }
+  :root .hub-workspace .app-content .mural-header-actions>.button { flex:1 1 125px; }
+  :root .hub-workspace .app-content .occ-room-card .occ-checkout { flex:1 1 120px; }
+  :root[data-theme] body .piv-dialog .piv-section { margin-top:16px; padding-top:16px; }
+}
+@media screen and (max-width:460px) {
+  :root .hub-workspace .app-content :is(.occ-report-period,.occ-import-guest) {
+    grid-template-columns:minmax(0,1fr);
+  }
+  :root[data-theme] body .pf-structure-dialog .pf-draft-item .pf-quantity-inputs { grid-template-columns:minmax(0,1fr); }
+  :root .hub-workspace .app-content .mural-version .button { width:100%; white-space:normal; }
+}

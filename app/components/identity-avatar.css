@@ -1,0 +1,10 @@
+.identity-avatar{display:inline-flex;align-items:center;justify-content:center;flex:0 0 40px;width:40px;height:40px;border-radius:50%;overflow:hidden;background:#e5edf5;color:#294961;border:1px solid #bccbd9;font-size:13px;font-weight:750;line-height:1;letter-spacing:.025em;vertical-align:middle}
+.identity-avatar img{display:block;width:100%;height:100%;object-fit:cover}
+.identity-avatar--company:has(img){background:#fff}
+.identity-avatar--company img{object-fit:contain;padding:5px;box-sizing:border-box}
+.company-identity-heading,.property-identity-value{display:flex;align-items:center;gap:10px;min-width:0}
+.company-identity-heading>div,.property-identity-value>span:last-child{min-width:0;overflow-wrap:anywhere}
+.company-identity-heading h3{margin-top:0}
+:root[data-theme=dark] .identity-avatar{background:#233a4d;border-color:#52697c;color:#e6eef6}
+:root[data-theme=dark] .identity-avatar--company:has(img){background:#fff}
+@media(max-width:480px){.company-identity-heading,.property-identity-value{gap:8px}.identity-avatar{width:36px;height:36px;flex-basis:36px}}

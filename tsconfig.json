@@ -42,7 +42,6 @@
   ],
   "exclude": [
     "node_modules",
-    "examples",
-    "apps/uniformes"
+    "examples"
   ]
 }

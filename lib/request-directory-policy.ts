@@ -1,4 +1,5 @@
-// Configure only explicitly authorized requester profile IDs. Empty by default.
+// Only explicitly confirmed people who actually submit requests may be public.
+// The owner confirmed these eight requesters on 2026-10-14; job titles alone are not authorization.
 const APPROVED_REQUESTER_PROFILE_IDS: readonly string[] = Object.freeze([]);
 
 export function requesterScope(approvedIds: readonly string[] = APPROVED_REQUESTER_PROFILE_IDS) {

@@ -5,14 +5,20 @@ import {withIntegration,integrationOperator} from './integration-context';
 import {boundedJson,RequestError} from './http-security';
 import {db} from './maintenance';
 import {recheckOperator} from './app-access';
+import {timed,traceRoute} from './operation-timing';
 
 export function matchIntegrationPath(path:string){
  for(const endpoint of integrationCatalog){const pattern=endpoint.path.split('/'),parts=path.split('/');if(pattern.length!==parts.length)continue;let id='';if(pattern.every((part,i)=>part==='{id}'?(id=parts[i],/^[\w-]{1,100}$/.test(id)):part===parts[i]))return {endpoint,id};}
  return null;
 }
-export async function integrationGateway(request:Request,{params}:{params:Promise<{path:string[]}>}){
+export function integrationGateway(request:Request,context:{params:Promise<{path:string[]}>}){
+ const run=()=>dispatch(request,context);
+ return /^\/api\/integrations\/v1\/occupancy\/?$/.test(new URL(request.url).pathname)
+   ?traceRoute('integrations/v1/occupancy',request,run):run();
+}
+async function dispatch(request:Request,{params}:{params:Promise<{path:string[]}>}){
  try{
-  const grant=await authenticateIntegration(request),segments=(await params).path;
+  const grant=await timed('authenticate',()=>authenticateIntegration(request)),segments=(await params).path;
   if(!segments||segments.some(p=>!p||p==='.'||p==='..'||p.includes('/')))throw new RequestError('Rota inválida.',404);
   const path=segments.join('/'),method=request.method,url=new URL(request.url);
   if(path==='access'){
@@ -37,6 +43,6 @@ export async function integrationGateway(request:Request,{params}:{params:Promis
   }
   const target=url.origin+'/api/'+path+url.search;
   const forwarded=new Request(target,{method:method==='DELETE'?'POST':method,headers:forwardedHeaders,...(method==='GET'?{}:{body,duplex:'half'})} as RequestInit);
-  return await withIntegration(grant,async()=>{const response=await handler(forwarded,{params:Promise.resolve({id:match.id})});await recheckOperator(integrationOperator(grant));return response;});
+  return await withIntegration(grant,async()=>{const response=await handler(forwarded,{params:Promise.resolve({id:match.id})});await timed('authorize',()=>recheckOperator(integrationOperator(grant)));return response;});
  }catch(error){return integrationError(error);}
 }

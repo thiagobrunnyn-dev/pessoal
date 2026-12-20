@@ -96,6 +96,7 @@ function isReservedAuthPath(pathname: string): boolean {
     pathname === CALLBACK_PATH ||
     pathname === PASSWORD_SIGN_IN_PATH ||
     pathname === PASSWORD_SESSION_PATH ||
+    pathname === PASSWORD_SESSION_PATH + "/recovery" ||
     pathname === PASSWORD_SESSION_PATH + "/logout"
   );
 }

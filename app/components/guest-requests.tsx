@@ -1,12 +1,14 @@
 'use client';
+import RequestDistribution from './request-distribution';
 
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {ArrowLeft, LockKeyhole, RefreshCw} from 'lucide-react';
+import {ArrowLeft, Building2, ChevronRight, ClipboardList, Clock3, History, Images, LockKeyhole, RefreshCw, Search} from 'lucide-react';
 import {GUEST_KIND_LABELS, GUEST_SCORE_LABELS, guestDate, guestJson, type GuestItem, type GuestRequestKind, type GuestScores} from './guest-channel-types';
 import {guestCategoryLabel} from '../../lib/guest-request-categories';
 import GuestRequestTriage from './guest-request-triage';
 import './guest-requests.css';
 import './guest-requests.dark.css';
+import './requests-console.css';
 
 type Summary = {
   id: string; protocol: string; kind: GuestRequestKind; status: string; received_at: string;
@@ -42,10 +44,10 @@ function safeDetail(value: unknown, id: string): value is Detail {
     && Array.isArray(result.request.items);
 }
 
-export default function GuestRequests({displayName, accessTitle, initialId = '', initialPropertyId = ''}: {displayName: string; accessTitle: string; initialId?: string; initialPropertyId?: string}) {
-  const [data, setData] = useState<List | null>(null), [detail, setDetail] = useState<Detail | null>(null);
+export default function GuestRequests({displayName, accessTitle, initialId = '', initialPropertyId = '', initialData = null}: {displayName: string; accessTitle: string; initialId?: string; initialPropertyId?: string; initialData?: List | null}) {
+  const [data, setData] = useState<List | null>(initialData ? {...initialData, query_key: JSON.stringify([initialPropertyId, '', ''])} : null), [detail, setDetail] = useState<Detail | null>(null);
   const [triageBlocked,setTriageBlocked]=useState(false);
-  const [loading, setLoading] = useState(true), [opening, setOpening] = useState(false), [error, setError] = useState('');
+  const [loading, setLoading] = useState(!initialData), [opening, setOpening] = useState(false), [error, setError] = useState('');
   const [search, setSearch] = useState(''), [kind, setKind] = useState(''), [property, setProperty] = useState(initialPropertyId), [status, setStatus] = useState('');
   const listAbort = useRef<AbortController | null>(null), detailAbort = useRef<AbortController | null>(null);
   const detailHeading = useRef<HTMLHeadingElement>(null), lastTrigger = useRef<HTMLButtonElement | null>(null);
@@ -94,28 +96,37 @@ export default function GuestRequests({displayName, accessTitle, initialId = '',
   return <div className="guest-requests"><header className="topbar"><a className="brand" href="/">
     <img src="/mobiliza-logo-0cff20bedde7.jpeg" alt="Mobiliza Facilities"/><span>MOBILIZA FACILITIES<br/><strong>Solicitações do imóvel</strong></span></a>
     <span className="clean-header-label">{accessTitle} · {displayName}</span></header>
-    <main className="shell"><p className="gr-help"><a href="/solicitacoes">Abrir manutenção e compras dos formulários gerais</a></p><div className="gr-topline">{detail ? <button type="button" className="button secondary" disabled={triageBlocked} onClick={back}><ArrowLeft size={18}/>Voltar à lista</button>
-      : <a className="nav-back" href="/"><ArrowLeft size={18}/>Voltar ao painel</a>}<span><LockKeyhole size={17} aria-hidden="true"/>Acesso privado da gestão</span></div>
-      <section className="page-title"><div><div className="eyebrow">CANAL DOS IMÓVEIS</div><h1>Solicitações do imóvel</h1>
+    <main className="shell" data-inbox="property">
+      <div className="gr-topline">{detail ? <button type="button" className="button secondary" disabled={triageBlocked} onClick={back}><ArrowLeft size={18} aria-hidden="true"/>Voltar à lista</button>
+        : <nav className="gr-channels" aria-label="Origem das solicitações">
+          <a href="/solicitacoes"><ClipboardList size={17} aria-hidden="true"/>Formulários gerais</a>
+          <a href="/solicitacoes?origem=imovel" aria-current="page"><Building2 size={17} aria-hidden="true"/>Canais por imóvel</a>
+        </nav>}
+        <span><LockKeyhole size={15} aria-hidden="true"/>Acesso privado da gestão</span>
+      </div>
+      <section className="page-title"><div><h1>Solicitações do imóvel</h1>
         <p>Registros identificados, enviados pelo canal de cada imóvel. As informações são declaradas por quem envia.</p></div>
         <button type="button" className="button secondary" disabled={loading || opening || triageBlocked} onClick={() => void (detail ? open(detail.request.id) : load())}><RefreshCw size={18}/>Atualizar</button></section>
       {error && <p className="error gr-error" role="alert">{error}{data || detail ? ' Os dados exibidos são da última leitura concluída.' : ''}</p>}
       {opening && <p className="gr-loading" role="status">Abrindo registro…</p>}
-      {detail ? <><DetailView detail={detail} headingRef={detailHeading}/><GuestRequestTriage key={detail.request.id + ':' + detail.request.revision} detail={detail} onPendingChange={setTriageBlocked} onSaved={async()=>{await open(detail.request.id);await load();}}/></> : <>
-        <section className="panel gr-filters" aria-label="Filtrar registros"><label className="field"><span>Buscar protocolo, nome, assunto ou descrição</span><input type="search" value={search} onChange={event => setSearch(event.target.value)}/></label>
+      {detail ? <div className="gr-case"><DetailView detail={detail} headingRef={detailHeading}/><GuestRequestTriage key={detail.request.id + ':' + detail.request.revision} detail={detail} onPendingChange={setTriageBlocked} onSaved={async()=>{await open(detail.request.id);await load();}}/></div> : <>
+        <section className="panel gr-filters" aria-label="Filtrar registros"><label className="field"><span>Buscar protocolo, nome, assunto ou descrição</span><span className="gr-search-box"><Search size={17} aria-hidden="true"/><input type="search" placeholder="Buscar nos registros carregados" value={search} onChange={event => setSearch(event.target.value)}/></span></label>
           <label className="field"><span>Imóvel</span><select value={property} onChange={event => setProperty(event.target.value)}><option value="">Todos os imóveis</option>{data?.properties.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></label>
           <label className="field"><span>Tipo</span><select value={kind} onChange={event => setKind(event.target.value)}><option value="">Todos os tipos</option>{Object.entries(GUEST_KIND_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="field"><span>Situação</span><select value={status} onChange={event => setStatus(event.target.value)}><option value="">Todas as situações</option>{allStatuses.map(value => <option key={value} value={value}>{statusLabel(value)}</option>)}</select></label></section>
         {loading && <p role="status">Carregando registros…</p>}
         {data?.truncated && <p className="today-alert">Há registros anteriores. Use “Carregar anteriores” para consultar o histórico. A busca por texto se aplica aos registros carregados.</p>}
-        {data && <p className="gr-count">{rows.length} registro{rows.length === 1 ? '' : 's'} na consulta</p>}
+        {!loading && !opening && !error && data?.query_key === queryKey && rows.length>0 &&
+          <RequestDistribution rows={rows} partial={!!(data.next_cursor || data.truncated)}
+            kinds={GUEST_KIND_LABELS} statuses={statuses} kind={kind} status={status} onKind={setKind} onStatus={setStatus}/>}
+        {data && <p className="gr-count" role="status"><strong>{rows.length}</strong> registro{rows.length === 1 ? '' : 's'} na consulta</p>}
         {!loading && !error && !rows.length && <section className="panel gr-empty"><h2>{data?.requests.length ? 'Nenhum registro com esses filtros' : 'Nenhum registro recebido'}</h2>
           <p>{data?.requests.length ? 'Ajuste os filtros para conferir a lista.' : 'As solicitações e avaliações recebidas pelos canais dos imóveis aparecerão aqui.'}</p></section>}
-        <div className="gr-list">{rows.map(row => <article className="panel gr-card" key={row.id}><div className="gr-card-main"><div className="gr-card-meta"><strong>{row.protocol}</strong><span className="pill neutral">{statusLabel(row.status)}</span></div>
-          <h2>{row.property_name}</h2><p className="gr-kind">{GUEST_KIND_LABELS[row.kind] || 'Registro'}{row.kind === 'maintenance' ? ' · ' + guestCategoryLabel(row.category) : ''}</p>
-          <p>{row.name}{row.job_title ? ' · ' + row.job_title : ''}</p><p className="gr-description">{row.description || 'Sem comentário'}</p>
-          <p className="gr-meta">{guestDate(row.received_at)}{row.photo_count ? ' · ' + row.photo_count + ' foto(s)' : ''}</p></div>
-          <button type="button" className="button secondary" disabled={opening} onClick={event => {lastTrigger.current = event.currentTarget; void open(row.id);}}>Ver registro</button></article>)}</div>
+        <div className="gr-list">{rows.map(row => <article className="panel gr-card" key={row.id}><div className="gr-card-main"><div className="gr-card-meta"><strong>{row.protocol}</strong><span className="pill neutral" data-status={row.status}>{statusLabel(row.status)}</span></div>
+          <div><h2>{row.property_name}</h2><p className="gr-kind">{GUEST_KIND_LABELS[row.kind] || 'Registro'}{row.kind === 'maintenance' ? ' · ' + guestCategoryLabel(row.category) : ''}</p>
+          <p>{row.name}{row.job_title ? ' · ' + row.job_title : ''}</p></div><div><p className="gr-description">{row.description || 'Sem comentário'}</p>
+          <p className="gr-meta gr-timestamp"><Clock3 size={14} aria-hidden="true"/>{guestDate(row.received_at)}{row.photo_count ? ' · ' + row.photo_count + ' foto(s)' : ''}</p></div></div>
+          <button type="button" className="button secondary" disabled={opening} onClick={event => {lastTrigger.current = event.currentTarget; void open(row.id);}}>Ver registro<ChevronRight size={16} aria-hidden="true"/></button></article>)}</div>
         {data?.next_cursor && data.query_key === queryKey && <button type="button" className="button secondary" disabled={loading || opening}
           onClick={() => void load(data.next_cursor!)}>{loading ? 'Carregando…' : 'Carregar anteriores'}</button>}
       </>}
@@ -125,7 +136,7 @@ export default function GuestRequests({displayName, accessTitle, initialId = '',
 function DetailView({detail, headingRef}: {detail: Detail; headingRef: {current: HTMLHeadingElement | null}}) {
   const row = detail.request;
   return <section className="panel gr-detail"><div className="gr-detail-heading"><div><p className="eyebrow">{GUEST_KIND_LABELS[row.kind] || 'Registro'}{row.kind === 'maintenance' ? ' · ' + guestCategoryLabel(row.category) : ''}</p>
-    <h2 ref={headingRef} tabIndex={-1}>{row.protocol}</h2><p>{guestDate(row.received_at)}</p></div><span className="pill neutral">{statusLabel(row.status)}</span></div>
+    <h2 ref={headingRef} tabIndex={-1}>{row.protocol}</h2><p>{guestDate(row.received_at)}</p></div><span className="pill neutral" data-status={row.status}>{statusLabel(row.status)}</span></div>
     <p className="gr-declared">Identidade, vínculo e informações declarados pelo solicitante. O canal não verifica hospedagem nem vínculo com a empresa.</p>
     <dl className="gr-fields"><div><dt>Imóvel</dt><dd>{row.property_name}</dd></div><div><dt>Endereço no recebimento</dt><dd>{row.address || 'Não informado'}</dd></div>
       <div><dt>Nome informado</dt><dd>{row.name}</dd></div><div><dt>Perfil / função informada</dt><dd>{row.job_title || 'Não informada'}</dd></div>
@@ -138,12 +149,12 @@ function DetailView({detail, headingRef}: {detail: Detail; headingRef: {current:
       <dd>{row.scores?.[key] == null ? 'Não avaliado' : row.scores[key] + ' de 5'}</dd></div>)}</dl></section>}
     {row.kind === 'material' && <section className="gr-detail-section"><h3>Materiais pedidos</h3><ul className="gr-materials">{row.items.map((item, index) => <li key={index}><strong>{item.name}</strong>
       <span>{item.quantity.toLocaleString('pt-BR')}{item.unit ? ' ' + item.unit : ''}</span></li>)}</ul><p className="gr-help">Pedido declarado, sujeito à análise da gestão. Não representa compra realizada.</p></section>}
-    <section className="gr-detail-section"><h3>Fotos recebidas</h3>{row.unable_to_photo && <p className="gr-help">A pessoa informou: “Não consigo fotografar agora”.</p>}
+    <section className="gr-detail-section"><h3><Images size={18} aria-hidden="true"/>Fotos recebidas</h3>{row.unable_to_photo && <p className="gr-help">A pessoa informou: “Não consigo fotografar agora”.</p>}
       {detail.photos.length ? <div className="gr-photos">{detail.photos.map((photo, index) => <a key={photo.id} href={photoUrl(photo.id)} target="_blank" rel="noopener noreferrer" aria-label={'Abrir foto ' + (index + 1) + ' em outra aba'}>
         <img src={photoUrl(photo.id)} alt={'Foto recebida ' + (index + 1)} loading="lazy"/><span>Foto {index + 1}</span></a>)}</div> : <p className="gr-help">Nenhuma foto recebida.</p>}</section>
     {detail.linked_order && <section className="gr-detail-section"><h3>Manutenção vinculada</h3><a className="button secondary" href={'/ordens?id=' + encodeURIComponent(detail.linked_order.id)}>
       Abrir ordem {detail.linked_order.number || ''}</a></section>}
-    <section className="gr-detail-section"><h3>Histórico interno</h3>{detail.events.length ? <ol className="gr-events">{detail.events.map(event => <li key={event.id}><strong>{eventLabels[event.action] || event.action}</strong>
+    <section className="gr-detail-section"><h3><History size={18} aria-hidden="true"/>Histórico interno</h3>{detail.events.length ? <ol className="gr-events">{detail.events.map(event => <li key={event.id}><strong>{eventLabels[event.action] || event.action}</strong>
       <p>{guestDate(event.created_at)}{event.actor_name ? ' · ' + event.actor_name : ''}</p>{event.note && <p className="gr-full-text">{event.note}</p>}</li>)}</ol> : <p className="gr-help">Sem atualizações internas registradas.</p>}</section>
   </section>;
 }

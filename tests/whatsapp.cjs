@@ -1,7 +1,7 @@
 // Central do WhatsApp: handlers reais + migrações + SQLite em memória. Sem rede, WAHA ou n8n.
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), ts = require('typescript');
 const {DatabaseSync} = require('node:sqlite'), {randomUUID} = require('node:crypto');
-const root = path.resolve(__dirname, '..'), OWNER = 'CONFIGURE_VERIFIED_SITE_OWNER_ID', ORIGIN = 'https://qa.example';
+const root = path.resolve(__dirname, '..'), OWNER = require('./owner-fixture-harness.cjs').ownerId, ORIGIN = 'https://qa.example';
 const sqlite = new DatabaseSync(':memory:');
 sqlite.exec('PRAGMA foreign_keys=ON');
 for (const file of fs.readdirSync(root + '/drizzle').filter(name => /^\d{4}.*\.sql$/.test(name)).sort()) sqlite.exec(fs.readFileSync(root + '/drizzle/' + file, 'utf8'));
@@ -299,6 +299,50 @@ const message = (id, extra = {}) => ({chat_jid: GROUP, chat_name: 'Alojamento A'
     const before = get('SELECT count(*) n FROM whatsapp_messages').n;
     assert.equal((await n8n(write, 'POST', '', {action: 'ingest', messages: [message('after-revoke')]})).status, 401);
     assert.equal(get('SELECT count(*) n FROM whatsapp_messages').n, before);
+  });
+  await test('request queue counts all matches and returns stable urgent-first pages beyond 200', async () => {
+    const date = new Date().toISOString();
+    const expected = [
+      {urgency: 'high', status: 'detected', handledBy: OWNER, count: 60},
+      {urgency: 'high', status: 'accepted', handledBy: null, count: 50},
+      {urgency: 'high', status: 'accepted', handledBy: OWNER, count: 30},
+      {urgency: 'normal', status: 'accepted', handledBy: OWNER, count: 45},
+      {urgency: 'low', status: 'detected', handledBy: null, count: 25},
+      {urgency: 'high', status: 'dismissed', handledBy: null, count: 1},
+    ].flatMap(({count, ...entry}) => Array.from({length: count}, () => ({...entry, id: randomUUID()})));
+    for (const entry of expected) {
+      const messageId = randomUUID();
+      run("INSERT INTO whatsapp_messages (id,owner_id,chat_id,wa_message_id,direction,sent_at,received_at) VALUES (?,?,?,?,'in',?,?)",
+        messageId, OWNER, chat.id, 'queue-fixture-' + entry.id, date, date);
+      run("INSERT INTO whatsapp_requests (id,owner_id,chat_id,message_id,category,urgency,summary,status,handled_by_user_id,created_at,updated_at) VALUES (?,?,?,?,'maintenance',?,'Pedido fixture',?,?,?,?)",
+        entry.id, OWNER, chat.id, messageId, entry.urgency, entry.status, entry.handledBy, date, date);
+    }
+    const rank = {high: 0, normal: 1, low: 2};
+    const openIds = expected.filter(entry => entry.status !== 'dismissed').sort((a, b) =>
+      rank[a.urgency] - rank[b.urgency] || b.id.localeCompare(a.id)).map(entry => entry.id);
+    const url = 'view=requests&status=open';
+    const first = await panel('GET', url);
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.data.counts, {total: 210, urgent: 140, unassigned: 135});
+    assert.equal(first.data.requests.length, 200);
+    assert.ok(first.data.next_cursor);
+    const second = await panel('GET', url + '&cursor=' + encodeURIComponent(first.data.next_cursor));
+    assert.equal(second.status, 200);
+    assert.deepEqual(second.data.counts, first.data.counts);
+    assert.equal(second.data.next_cursor, null);
+    assert.deepEqual([...first.data.requests, ...second.data.requests].map(entry => entry.id), openIds);
+    const unassigned = await panel('GET', url + '&urgency=high&responsible=unassigned&limit=50');
+    assert.equal(unassigned.status, 200);
+    assert.deepEqual(unassigned.data.counts, {total: 110, urgent: 110, unassigned: 110});
+    assert.equal(unassigned.data.requests.length, 50);
+    const urgentUnassignedIds = expected.filter(entry => entry.urgency === 'high' &&
+      (entry.status === 'detected' || (entry.status === 'accepted' && !entry.handledBy))).map(entry => entry.id).sort().reverse();
+    assert.deepEqual(unassigned.data.requests.map(entry => entry.id), urgentUnassignedIds.slice(0, 50));
+    const closed = await panel('GET', 'view=requests&status=dismissed&responsible=unassigned');
+    assert.deepEqual(closed.data.counts, {total: 0, urgent: 0, unassigned: 0});
+    assert.equal((await panel('GET', url + '&cursor=bad')).status, 400);
+    assert.equal((await panel('GET', url + '&urgency=high&urgency=low')).status, 400);
+    assert.equal((await panel('GET', url, undefined, null)).status, 401);
   });
   console.log(JSON.stringify({passed: report.filter(item => item[1]).length, total: report.length}));
   sqlite.close();

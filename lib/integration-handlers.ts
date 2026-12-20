@@ -43,6 +43,7 @@ import * as r41 from '../app/api/request-intake-files/[id]/route';
 import * as r42 from '../app/api/mural/files/[id]/route';
 import * as r43 from '../app/api/whatsapp/route';
 export type IntegrationHandler=(request:Request,context:{params:Promise<{id:string}>})=>Promise<Response>;
+import * as inspectionPdfImports from '../app/api/inspection-pdf-imports/route';
 export const integrationHandlers:Record<string,Partial<Record<'GET'|'POST',IntegrationHandler>>>={
   "control": r0,
   "cleaning": r1,
@@ -88,4 +89,5 @@ export const integrationHandlers:Record<string,Partial<Record<'GET'|'POST',Integ
   "request-intake-files/{id}": r41,
   "mural/files/{id}": r42,
   "whatsapp": r43,
+  "inspection-pdf-imports": inspectionPdfImports,
 };

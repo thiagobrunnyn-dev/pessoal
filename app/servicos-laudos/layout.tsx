@@ -1,2 +1,2 @@
-// Internal screen: framed by the dashboard sidebar and header for signed-in operators.
-export {default} from '../components/frame-layout';
+// Operational presentation only; the existing frame retains authentication and navigation.
+export {default} from '../components/operational-pdf-layout';

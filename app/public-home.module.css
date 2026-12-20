@@ -21,13 +21,15 @@ html:has(.home){scroll-behavior:smooth}
 /* ---------- Header ---------- */
 .header{position:sticky;top:0;z-index:20;height:92px;padding:12px 5%;display:flex;align-items:center;gap:22px;background:#fffffff2;backdrop-filter:saturate(1.4) blur(10px);box-shadow:0 1px 0 var(--hairline)}
 .brand{flex:none}
-.brand img{display:block;width:150px;height:66px;object-fit:cover}
+.brand img{display:block;width:150px;height:66px;object-fit:contain}
+.brand .logoNight,.home[data-home-theme=dark] .brand .logoDay{display:none}
+.home[data-home-theme=dark] .brand .logoNight{display:block}
+.headerControls{display:contents}
 .nav{display:flex;gap:24px;margin-left:auto;font-size:13px;font-weight:600}
 .nav a{position:relative;padding:10px 0;white-space:nowrap}
 .nav a::after{content:'';position:absolute;left:0;right:0;bottom:4px;height:2px;background:var(--orange);transform:scaleX(0);transform-origin:left;transition:transform .25s ease}
 .nav a:hover::after,.nav a:focus-visible::after{transform:scaleX(1)}
-.nav .navExtra{display:none}
-.menuButton{display:none}
+.mobileNavLinks{display:none}
 
 .btn{display:inline-flex;align-items:center;justify-content:space-between;gap:28px;padding:18px 24px;border:1px solid var(--orange-strong);border-radius:3px;background:var(--orange-strong);color:#fff;font-family:inherit;font-size:14px;font-weight:700;line-height:1.2;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
 .home a.btn{color:#fff}
@@ -107,11 +109,21 @@ html:has(.home){scroll-behavior:smooth}
 @keyframes cardIn{from{opacity:.35;transform:translateY(16px)}}
 
 /* ---------- Service strip ---------- */
-.serviceStrip{display:flex;align-items:center;justify-content:space-between;gap:25px;padding:24px 5%;background:var(--orange-strong);color:#fff}
-.serviceStrip p{max-width:250px;font-size:16px;font-weight:700;line-height:1.4}
-.serviceStrip>span{display:flex;align-items:center;gap:10px;white-space:nowrap}
-.serviceStrip small{font-size:12px;font-weight:600}
-.serviceStrip strong{font-family:Manrope,var(--font-sans);font-size:27px;font-weight:800;letter-spacing:-.5px;line-height:1.2}
+.serviceStrip{display:grid;grid-template-columns:1.3fr repeat(3,1fr);gap:32px;padding:40px 5%;background:var(--cream);border-bottom:1px solid var(--hairline);border-top:3px solid var(--orange)}
+.stripIntro .eyebrow{margin-bottom:12px;color:var(--orange-ink);font-size:9px;letter-spacing:1.4px}
+.stripIntro h2{font-size:23px;line-height:1.3;letter-spacing:-.6px}
+.stripItem{padding-left:24px;border-left:1px solid #d4dcda}
+.stripItem small{display:block;margin-bottom:12px;font-size:9px;font-weight:700;letter-spacing:1.1px;color:var(--orange-ink)}
+.stripItem h3{font-size:19px;line-height:1.3;letter-spacing:-.4px;margin-bottom:8px}
+.stripItem p{font-size:12px;line-height:1.7;color:var(--muted)}
+.teamMenu{position:relative;flex:none;margin-block:0}
+.teamMenu summary{display:grid;place-items:center;width:44px;height:44px;cursor:pointer;list-style:none;border-radius:4px;color:var(--muted)}
+.teamMenu summary::-webkit-details-marker{display:none}
+.teamMenu summary:hover,.teamMenu[open] summary{background:var(--cream);color:var(--navy)}
+.teamMenu summary:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+.teamDropdown{position:absolute;right:0;top:calc(100% + 8px);min-width:195px;padding:7px;border:1px solid var(--hairline);border-radius:6px;background:#fff;box-shadow:0 12px 30px #102d4026}
+.teamDropdown a{display:flex;align-items:center;gap:10px;min-height:46px;padding:12px;font-size:13px;white-space:nowrap}
+.teamDropdown a:hover{background:var(--cream)}
 
 /* ---------- Sections ---------- */
 .section{padding:75px 7%}
@@ -144,9 +156,9 @@ html:has(.home){scroll-behavior:smooth}
 .serviceCard:hover .lineIcon svg{transform:translateY(-3px) scale(1.06)}
 .serviceCard h3{margin:0 0 16px;font-size:22px;line-height:1.15;letter-spacing:-.6px}
 .serviceCard p{margin:0 0 20px;font-size:13px;line-height:1.7;color:var(--muted)}
-.serviceCard button{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding:12px 0 0;border:0;border-top:1px solid #dae1df;background:none;color:inherit;font-family:inherit;font-size:11px;font-weight:700;text-align:left;cursor:pointer}
-.serviceCard button svg{color:var(--orange);transition:transform .2s}
-.serviceCard button:hover svg{transform:translateX(4px)}
+.serviceCard .cardContact{display:flex;align-items:center;justify-content:space-between;margin-top:auto;padding:12px 0 0;border:0;border-top:1px solid #dae1df;background:none;color:inherit;font-family:inherit;font-size:11px;font-weight:700;text-align:left;cursor:pointer}
+.serviceCard .cardContact svg{color:var(--orange);transition:transform .2s}
+.serviceCard .cardContact:hover svg{transform:translateX(4px)}
 .featured{background:var(--navy);color:#fff}
 .featured p{color:#bdd0d7}
 .featured button{border-top-color:#456072}
@@ -186,8 +198,25 @@ html:has(.home){scroll-behavior:smooth}
 .history h2{font-size:40px}
 .history>div>p:not(.eyebrow){margin-bottom:1em;font-size:14px;line-height:1.8;color:#5c6b6e}
 
+.experience{background:var(--cream)}
+.experience em{color:var(--orange-ink)}
+.stateGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;list-style:none;margin:34px 0 64px;padding:0}
+.stateGrid li{display:flex;align-items:center;gap:20px;padding:26px 20px;background:#fff;border-top:3px solid var(--orange)}
+.stateGrid li>span{font-size:35px;font-weight:500;letter-spacing:-1px;color:var(--orange-ink)}
+.stateGrid h3{font-size:18px;line-height:1.3}
+.stateGrid p{margin-top:5px;font-size:11px;color:var(--muted)}
+.clientsHeading{max-width:650px;margin-bottom:28px}
+.clientsHeading .eyebrow{margin-bottom:14px}
+.clientsHeading h3{font-size:34px;line-height:1.2;letter-spacing:-1px}
+.clientsHeading>p:last-child{margin-top:16px;font-size:14px;line-height:1.7;color:var(--muted)}
+.clientGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;list-style:none;padding:1px;margin:0;background:#dde3df}
+.clientGrid li{display:flex;align-items:center;min-height:82px;padding:20px;background:#fff;font-size:15px;font-weight:600;line-height:1.4}
+.historyNote{margin-top:20px!important;max-width:760px;font-size:11px;line-height:1.7;color:var(--muted)}
+@media(max-width:1050px){.stateGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.clientGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.stateGrid{gap:12px;margin-bottom:42px}.stateGrid li{display:block;padding:20px 16px}.stateGrid li>span{display:block;margin-bottom:12px}.stateGrid h3{font-size:18px}.clientsHeading h3{font-size:29px}.clientGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.clientGrid li{font-size:13px;padding:16px;min-height:78px}}
+
 .portal{background:#fff}
-.portalGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:35px}
+.portalGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:35px}
 .portalCard{display:flex;flex-direction:column;min-height:230px;padding:26px;border:1px solid #d9e0df;background:#fff;transition:transform .25s cubic-bezier(.2,.7,.2,1),border-color .25s,box-shadow .25s}
 .portalCard:hover{transform:translateY(-4px);border-color:var(--orange);box-shadow:0 18px 34px -22px #102d4066}
 .portalCard>svg{margin-bottom:18px;color:var(--orange)}
@@ -201,17 +230,10 @@ html:has(.home){scroll-behavior:smooth}
 .portalLogin p{color:#bdd0d7}
 .portalLogin>span{border-top-color:#456072}
 
-.contact{display:grid;grid-template-columns:1fr 1fr;gap:12%;border-top:4px solid var(--orange);background:#f2f1eb}
+.contact{border-top:4px solid var(--orange);background:#f2f1eb}
 .contact h2{font-size:49px}
-.contact>div>p:not(.eyebrow){font-size:14px;line-height:1.8}
-.contact .demoNote{margin-top:30px;font-size:11px;color:var(--muted)}
-.form{display:flex;flex-direction:column;gap:12px}
-.form label{margin-top:9px;font-size:12px;font-weight:700}
-.form select,.form textarea{width:100%;min-height:0;padding:16px;border:1px solid #c2cdcd;border-radius:2px;background:#fff;color:var(--navy);font-family:inherit;font-size:14px;font-weight:400}
-.form textarea{resize:vertical}
-.form .btn{align-self:flex-start;margin-top:8px}
-.summary{font-size:12px;line-height:1.7;white-space:pre-wrap}
-.summary:not(:empty){padding:18px;border-left:3px solid #41795f;background:#e7efea}
+.contact>div{max-width:700px}
+.contact>div>p:not(.eyebrow){font-size:16px;line-height:1.7}
 
 /* ---------- Footer ---------- */
 .footer{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:25px;padding:50px 7% 25px}
@@ -269,21 +291,16 @@ html:has(.home){scroll-behavior:smooth}
  .history{gap:9%}
  .historyMarker b{font-size:55px}
  .serviceStrip{gap:18px}
- .serviceStrip p{max-width:200px;font-size:14px}
- .serviceStrip strong{font-size:24px}
  .portalGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .portalLogin{grid-column:1/-1;min-height:0}
 }
 @media(max-width:1000px){
  .header{height:82px}
  .nav{position:absolute;top:100%;left:0;right:0;display:none;flex-direction:column;gap:0;margin:0;padding:10px 5% 22px;border-top:1px solid #eef1f1;background:#fff;box-shadow:0 22px 30px -22px #102d4059;font-size:15px}
- .navOpen{display:flex}
  .nav a{padding:14px 0;border-bottom:1px solid #eef1f1}
  .nav a::after{display:none}
- .nav .navExtra{display:block;border-bottom:0;color:var(--orange-ink)}
  .headerCta{display:none}
- .headerLogin{margin-left:auto}
- .menuButton{display:inline-grid;place-items:center;flex:none;width:46px;height:46px;border:1px solid #c9d3d6;border-radius:3px;background:#fff;color:var(--navy);cursor:pointer}
+ .teamMenu{margin-left:auto}
  .home section[id]{scroll-margin-top:86px}
 }
 @media(max-width:760px){
@@ -300,14 +317,14 @@ html:has(.home){scroll-behavior:smooth}
  .heroArt{min-height:0;height:350px}
  .panelLabel{left:2px;right:2px;bottom:52px;font-size:8px;letter-spacing:1px}
  .artNote{left:15px;right:15px;bottom:14px;font-size:9px}
- .serviceStrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px;padding:24px 6%}
- .serviceStrip p{grid-column:1/-1;max-width:none;font-size:17px}
- .serviceStrip>span{flex-direction:column;align-items:flex-start;gap:6px}
- .serviceStrip small{font-size:11px;letter-spacing:1px}
- .serviceStrip strong{font-size:23px;letter-spacing:-.6px}
+ .serviceStrip{grid-template-columns:1fr;gap:24px;padding:30px 6%}
+ .stripIntro h2{font-size:25px}
+ .stripItem{padding-left:18px;border-left:2px solid var(--orange)}
+ .stripItem h3{font-size:20px}
+ .stripItem p{font-size:13px;max-width:42ch}
  .section{padding:55px 6%}
  .section h2{font-size:35px;letter-spacing:-1.3px}
- .aboutGrid,.process,.aiSolutions,.contact{grid-template-columns:1fr;gap:25px}
+ .aboutGrid,.process,.aiSolutions{grid-template-columns:1fr;gap:25px}
  .aboutGrid{gap:18px}
  .aboutGrid h2{font-size:35px}
  .about{padding-bottom:50px}
@@ -339,9 +356,7 @@ html:has(.home){scroll-behavior:smooth}
  .cards{grid-template-columns:minmax(0,1fr)}
  .hero h1{font-size:39px}
  .heroArt{height:320px}
- .headerLogin{padding:12px 12px;font-size:11px}
  .heroBottom{font-size:11px;letter-spacing:0;gap:7px}
- .serviceStrip strong{font-size:21px}
 }
 @media(prefers-reduced-motion:reduce){
  html:has(.home){scroll-behavior:auto}
@@ -354,6 +369,66 @@ html:has(.home){scroll-behavior:smooth}
  .home{-webkit-print-color-adjust:exact;print-color-adjust:exact}
  .home[data-motion=ready] [data-reveal]{opacity:1!important;transform:none!important}
  .header{position:static}
- .assistantTrigger,.menuButton,.scene>span{display:none}
+ .assistantTrigger,.homeThemeSwitch,.scene>span{display:none}
  .home *,.home *::before,.home *::after{animation:none!important;transition:none!important}
+}
+
+/* Original client marks extracted from the supplied institutional portfolios. */
+.clientGrid li{flex-direction:column;justify-content:center;gap:18px;min-height:156px;text-align:center}
+.clientGrid img{display:block;width:100%;max-width:180px;height:72px;object-fit:contain}
+.clientGrid li span{font-size:11px;font-weight:500;color:var(--muted)}
+@media(max-width:760px){.clientGrid li{min-height:140px;padding:18px 14px}.clientGrid img{height:62px}.clientGrid li span{font-size:10px}}
+
+/* Keep the original mark, blending its white paper field into the site surface. */
+.footer img{mix-blend-mode:multiply}
+.stripItem h3{margin-bottom:12px}
+.header{background:#f7f5ef;backdrop-filter:none}
+/* Commercial contact draft: one voluntary outbound action, no form data in URL. */
+.whatsappContact{margin-top:24px;max-width:440px}
+.whatsappContact .btn{width:100%;justify-content:space-between;min-height:52px}
+.whatsappContact .btn:disabled{opacity:.65;cursor:not-allowed}
+.contact .contactPrivacy{font-size:12px;line-height:1.65;color:var(--muted);margin:12px 0 0}
+
+/* Independent theme for the institutional home. Preserve the original palette in Day. */
+.homeThemeSwitch{display:inline-flex;flex:none;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:0 12px;border:1px solid #c9d3d6;border-radius:4px;background:transparent;color:var(--navy);font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer}
+.homeThemeSwitch:hover{border-color:var(--orange);background:var(--cream)}
+.homeThemeSwitch svg{flex:none}
+.homeSun,.home[data-home-theme=dark] .homeMoon{display:none}
+.home[data-home-theme=dark] .homeSun{display:block;color:var(--orange-ink)}
+.home[data-home-theme=dark]{
+ color-scheme:dark;--navy:#edf3f7;--deep:#081723;--orange:#ff904f;--orange-ink:#ffad7a;--cream:#122534;--muted:#bacbd7;--hairline:#40596b;--night-surface:#182e40;--night-band:#102332;--night-shadow:#050e18;
+ background:#0b1b28;
+}
+.home[data-home-theme=dark] :is(.header,.assistant,.teamDropdown,.skipLink,.assistantTrigger,.aiExamples,.serviceCard,.portalCard,.stateGrid li,.clientGrid li){background:var(--night-surface)}
+.home[data-home-theme=dark] :is(.process,.featured,.portalLogin,.dialogTop,.assistantTrigger>b){background:#233e52}
+.home[data-home-theme=dark] :is(.aiSolutions,.history,.contact,.portal){background:var(--night-band)}
+.home[data-home-theme=dark] .question{background:#3b2b23}
+.home[data-home-theme=dark] :is(.stripItem,.aiExamples article,.serviceCard .cardContact,.portalCard,.portalCard>span,.footer small,.assistantTrigger,.homeThemeSwitch,.filters button){border-color:var(--hairline)}
+.home[data-home-theme=dark] .assistant::backdrop{background:#040b12aa}
+.home[data-home-theme=dark] :is(.serviceCard,.portalCard):hover{box-shadow:0 16px 32px -18px var(--night-shadow)}
+.home[data-home-theme=dark] .clientGrid{background:var(--hairline)}
+/* Footer and client logos retain their original light-source assets. */
+.home[data-home-theme=dark] .footer img{mix-blend-mode:normal;background:#fff;border-radius:3px}
+.home[data-home-theme=dark] .clientGrid img{background:#fff;padding:8px;border-radius:3px}
+.home[data-home-theme=dark] :is(.number,.foundationDate,.history>div>p:not(.eyebrow)){color:var(--muted)}
+.home[data-home-theme=dark] .historyLine{background:var(--hairline)}
+.home[data-home-theme=dark] .filters .filterActive{border-color:var(--orange);background:var(--orange);color:#172533}
+.home[data-home-theme=dark] .filters button:hover:not(.filterActive){border-color:var(--orange)}
+.home[data-home-theme=dark] :is(.aiExamples article>span,a.chatContact){color:var(--orange-ink)}
+.home[data-home-theme=dark] .assistantOptions button{background:#20384a;border-color:var(--hairline)}
+.home[data-home-theme=dark] .assistantOptions button:is(:hover,[aria-pressed=true]){border-color:var(--orange);background:#2e4557}
+@media(max-width:380px){.homeThemeSwitch{padding:0}}
+
+/* Mobile masthead: brand, theme and options share one aligned row. */
+@media(max-width:1000px){
+ .header{position:relative;display:flex;justify-content:space-between;align-items:center;height:72px;padding:8px 5%;gap:10px}
+ .brand{display:flex;align-items:center}
+ .brand img{width:115px;height:52px}
+ .headerControls{display:flex;align-items:center;gap:8px;margin-inline-start:auto}
+ .home .nav{display:none}
+ .mobileNavLinks{display:block;border-bottom:1px solid var(--hairline);margin-bottom:4px;padding-bottom:4px}
+ .teamMenu{margin-left:0}
+ .headerControls .homeThemeSwitch,.teamMenu>summary{box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:0;border:1px solid var(--hairline);border-radius:8px}
+ .teamMenu>summary{color:var(--navy)}
+ .home section[id]{scroll-margin-top:12px}
 }

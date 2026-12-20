@@ -1,3 +1,4 @@
+import {activeIntake, activeNotice} from './operational-visibility';
 // Request notices — queue. Creates the WhatsApp notices of a request when it is registered and
 // when it is closed, and hands them to the n8n through the Central's send contract
 // (outbox_claim / outbox_result in lib/whatsapp-api.ts). The panel never calls the WAHA.
@@ -32,7 +33,7 @@ type NoticeRow = Omit<RequestNoticeItem, 'requester'> & {requester_jid: string |
 const SUBJECT: Record<NoticeSource, string> = {
   intake: `SELECT r.id,r.protocol,r.kind,r.values_json,r.received_at,r.property_id,p.name property_name,e.id event_id,e.created_at event_at
     FROM request_intakes r JOIN request_intake_events e ON e.intake_id=r.id AND e.owner_id=r.owner_id
-    LEFT JOIN properties p ON p.id=r.property_id AND p.owner_id=r.owner_id WHERE r.owner_id=?`,
+    LEFT JOIN properties p ON p.id=r.property_id AND p.owner_id=r.owner_id WHERE r.owner_id=? AND ${activeIntake('r')}`,
   guest: `SELECT r.id,r.protocol,r.kind,r.values_json,r.received_at,r.property_id,r.property_name,e.id event_id,e.created_at event_at
     FROM guest_submissions r JOIN guest_submission_events e ON e.submission_id=r.id AND e.owner_id=r.owner_id WHERE r.owner_id=?`,
 };
@@ -111,18 +112,18 @@ export function createRequestNotices(d: RequestNoticeDependencies) {
     // requests can arrive together: counting first and inserting afterwards would let both pass a
     // limit that only one of them fits in. The first limit reached gives the reason.
     type Limit = {reason: string; count: string; args: unknown[]; max: number};
-    const waiting: Limit = {reason: BLOCKED.queue, count: "SELECT count(*) FROM request_notices WHERE owner_id=? AND status IN ('queued','sending')", args: [ownerId], max: NOTICE_QUEUE_LIMIT};
+    const waiting: Limit = {reason: BLOCKED.queue, count: `SELECT count(*) FROM request_notices WHERE owner_id=? AND status IN ('queued','sending') AND ${activeNotice('request_notices')}`, args: [ownerId], max: NOTICE_QUEUE_LIMIT};
     // A notice stopped by a limit is still recorded, as cancelled and with nothing personal in
     // it, so the Central shows why it did not go out and a replay does not bring it back.
     const insert = (target: NoticeTarget, chatId: string | null, requesterJid: string | null, limits: Limit[]) => stmt(
       `INSERT INTO request_notices (id,owner_id,source,source_id,protocol,event,event_key,target,chat_id,requester_jid,body,status,error,created_at,purged_at)
        SELECT ?,?,?,?,?,?,?,?,?,CASE WHEN blocked IS NULL THEN ? END,CASE WHEN blocked IS NULL THEN ? ELSE '' END,
          CASE WHEN blocked IS NULL THEN 'queued' ELSE 'cancelled' END,blocked,?,CASE WHEN blocked IS NULL THEN NULL ELSE ? END
-       FROM (SELECT CASE ${limits.map(limit => `WHEN (${limit.count})>=? THEN ?`).join(' ')} END blocked) WHERE true
+       FROM (SELECT CASE ${limits.map(limit => `WHEN (${limit.count})>=? THEN ?`).join(' ')} END blocked) WHERE ${source === 'intake' ? `NOT EXISTS(SELECT 1 FROM archived_operational_tests trash WHERE trash.owner_id=? AND trash.item_type='request_intake' AND trash.item_id=?)` : '1'}
        ON CONFLICT(owner_id,source,event_key,target) DO NOTHING`,
       crypto.randomUUID(), ownerId, source, subject.id, subject.protocol, event, subject.event_id, target, chatId,
       requesterJid, noticeBody(event, target, request, !directJid), nowIso, nowIso,
-      ...limits.flatMap(limit => [...limit.args, limit.max, limit.reason]));
+      ...limits.flatMap(limit => [...limit.args, limit.max, limit.reason]), ...(source === 'intake' ? [ownerId, subject.id] : []));
     const recent = "AND status<>'cancelled' AND created_at>=?";
     // One batch: the requester's statement already counts the group notice queued just before it.
     await d.db().batch([
@@ -186,10 +187,10 @@ export function createRequestNotices(d: RequestNoticeDependencies) {
   const claimable = (ownerId: string, limit: number) => all<ClaimableNotice>(
     `SELECT n.id,n.body,n.created_at,CASE n.target WHEN 'group' THEN c.chat_jid ELSE n.requester_jid END chat_jid
      FROM request_notices n LEFT JOIN whatsapp_chats c ON c.id=n.chat_id AND c.owner_id=n.owner_id
-     WHERE n.owner_id=? AND n.status='queued' AND CASE n.target WHEN 'group' THEN c.chat_jid ELSE n.requester_jid END IS NOT NULL
+     WHERE n.owner_id=? AND ${activeNotice('n')} AND n.status='queued' AND CASE n.target WHEN 'group' THEN c.chat_jid ELSE n.requester_jid END IS NOT NULL
      ORDER BY n.created_at,n.id LIMIT ?`, ownerId, limit);
   const claimStatement = (ownerId: string, id: string, guard: NoticeGuard, nowIso: string) => stmt(
-    `UPDATE request_notices SET status='sending',claimed_at=? WHERE id=? AND owner_id=? AND status='queued' AND ${HAS_DESTINATION} AND ${guard.sql}`,
+    `UPDATE request_notices SET status='sending',claimed_at=? WHERE id=? AND owner_id=? AND status='queued' AND ${activeNotice('request_notices')} AND ${HAS_DESTINATION} AND ${guard.sql}`,
     nowIso, id, ownerId, ...guard.args);
 
   /** Records the n8n's answer for a claimed notice. Null when `id` is not a notice awaiting one. */
@@ -234,7 +235,7 @@ export function createRequestNotices(d: RequestNoticeDependencies) {
     const rows = await all<NoticeRow>(
       `SELECT n.id,n.source,n.source_id,n.protocol,n.event,n.target,c.name chat_name,n.requester_jid,n.status,n.created_at,n.sent_at,n.error,n.purged_at
        FROM request_notices n LEFT JOIN whatsapp_chats c ON c.id=n.chat_id AND c.owner_id=n.owner_id
-       WHERE n.owner_id=? ORDER BY n.created_at DESC,n.id DESC LIMIT 50`, ownerId);
+       WHERE n.owner_id=? AND ${activeNotice('n')} ORDER BY n.created_at DESC,n.id DESC LIMIT 50`, ownerId);
     return rows.map(({requester_jid, ...row}) => {
       // Past the retention period the number is hidden even before the cleanup has run.
       const expired = !row.purged_at && row.created_at < cutoff && FINISHED.includes(row.status);

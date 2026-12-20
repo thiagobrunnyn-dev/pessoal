@@ -1,0 +1,18 @@
+.lavanderia-frame {
+  display: block;
+  width: 100%;
+  min-height: 620px;
+  border: 1px solid var(--exec-line, rgba(128, 150, 166, .24));
+  border-radius: 16px;
+}
+
+.lavanderia-access {
+  padding: 24px;
+}
+
+@media (max-width: 700px) {
+  .lavanderia-frame {
+    border: 0;
+    border-radius: 0;
+  }
+}

@@ -20,14 +20,15 @@ function targetGuard(op:Operator,p:any,needActive:boolean){if(!p.id)return {sql:
 function pageOffset(value:string|null){if(value===null)return 0;if(!/^\d{1,5}$/.test(value)||Number(value)>10000)throw new RequestError('Página inválida.');return Number(value);}
 export async function muralList(op:Operator,query:URLSearchParams){
  await recheckOperator(op);const offset=pageOffset(query.get('offset')),view=query.get('view')||'active',property=query.get('property_id')||'';if(!['active','archived'].includes(view))throw new RequestError('Selecione uma lista válida.');if(property==='general'){if(isRegionalRequest())throw new RequestError('Lista indisponível neste acesso.',403);}else if(property)await target(op,property);
+ const propertyOnly=query.get('property_only')==='1';if(propertyOnly&&(!property||property==='general'))throw new RequestError('Selecione um imóvel válido.');
  const clause=property==='general'?' AND d.property_id IS NULL':property?' AND d.property_id=?':'';
  const [documents,properties]=await Promise.all([
  all(`SELECT d.id,d.property_id,d.title,d.category,d.file_version,d.revision,d.archived_at,d.updated_at,p.name property_name,p.control_number,p.archived_at property_archived_at,v.id file_id,v.size,v.page_count,v.original_name,
  CASE WHEN d.property_id IS NOT NULL AND (p.state_code IS NOT d.state_code OR p.worksite_id IS NOT d.worksite_id OR d.scope_version<>COALESCE((SELECT version FROM occupancy_property_scopes WHERE property_id=d.property_id),0)) THEN 1 ELSE 0 END scope_changed
  FROM mural_documents d LEFT JOIN properties p ON p.id=d.property_id AND p.owner_id=d.owner_id LEFT JOIN mural_document_versions v ON v.id=d.current_version_id AND v.document_id=d.id AND v.owner_id=d.owner_id
  WHERE d.owner_id=? AND d.archived_at IS ${view==='archived'?'NOT NULL':'NULL'}${clause} ORDER BY d.updated_at DESC,d.id DESC LIMIT 21 OFFSET ?`,op.ownerId,...(property&&property!=='general'?[property]:[]),offset),
- all('SELECT id,name,control_number,archived_at FROM properties WHERE owner_id=? ORDER BY control_number,name,id',op.ownerId)]);
- await recheckRead(op);return {documents:documents.slice(0,20),properties,can_use_general:!isRegionalRequest(),next_offset:documents.length>20?offset+20:null};
+ all('SELECT id,name,control_number,archived_at FROM properties WHERE owner_id=?'+(propertyOnly?' AND id=?':'')+' ORDER BY control_number,name,id',op.ownerId,...(propertyOnly?[property]:[]))]);
+ await recheckRead(op);return {documents:documents.slice(0,20),properties,can_use_general:!propertyOnly&&!isRegionalRequest(),next_offset:documents.length>20?offset+20:null};
 }
 export async function muralHistory(op:Operator,id:string,query:URLSearchParams){
  await recheckOperator(op);if(!UUID.test(id))throw missing();const doc=await first('SELECT id,title,revision FROM mural_documents WHERE id=? AND owner_id=?',id,op.ownerId);if(!doc)throw missing();const offset=pageOffset(query.get('offset'));

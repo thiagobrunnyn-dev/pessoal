@@ -132,3 +132,31 @@ body:has(.hub-workspace) .theme-toggle-floating,body:has([data-home-root]) .them
  .app-content{margin-left:0}
  .theme-toggle,.help-video-button{display:none}
 }
+
+/* The compact panel header has one navigation trigger. The public site uses other markup. */
+.hub-compact-header .hub-mobile-navigation>summary{width:44px;min-width:44px;min-height:44px;justify-content:center;padding:0}
+.hub-mobile-menu .hub-mobile-admin,.hub-mobile-menu .hub-mobile-signout{border-top:1px solid var(--hub-line);margin-top:8px;padding-top:8px}
+.hub-mobile-menu .hub-mobile-signout .text-button{min-height:44px;color:var(--hub-ink);margin:0 4px}
+@media(max-width:1180px){
+ :root .app-workspace .hub-compact-header .hub-desktop-signout,
+ :root .app-workspace .hub-compact-header .admin-menu{display:none}
+ :root .app-workspace .hub-compact-header .hub-header-options{margin-inline-start:auto}
+ :root .hub-workspace.app-workspace .hub-mobile-navigation>summary{justify-content:center;padding:0}
+}
+@media(max-width:760px){
+ :root .hub-overview-home .hub-compact-header .hub-desktop-signout,
+ :root .hub-overview-home .hub-compact-header .admin-menu{display:none}
+ :root .hub-workspace .hub-compact-header{gap:8px}
+ :root .hub-workspace .hub-header-options{gap:8px;margin-inline-start:auto}
+ :root .hub-workspace .hub-header-options :is(.theme-toggle,.help-video-button){width:44px;min-width:44px;height:44px;padding:0;justify-content:center}
+}
+
+/* Shared internal header: one symbol per control. Labels live in accessible names and tooltips. */
+:root .hub-workspace .hub-compact-header>.hub-mobile-brand{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;min-width:44px;min-height:44px;margin-inline-end:auto}
+:root .hub-workspace .hub-compact-header>.hub-mobile-brand img{display:block;width:32px;height:32px;object-fit:contain}
+:root .hub-workspace .hub-header-options :is(.help-video-label,.theme-toggle-label){display:none}
+:root .hub-workspace .hub-header-options :is(.theme-toggle,.help-video-button,.hub-header-signout-icon){display:inline-flex;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;align-items:center;justify-content:center}
+.hub-header-signout-icon{border:1px solid var(--hub-line);border-radius:999px;background:var(--hub-surface-2);color:var(--hub-accent);cursor:pointer}
+.hub-header-signout-icon:hover{border-color:var(--hub-accent-line)}
+.hub-header-signout-icon:disabled{opacity:.65;cursor:wait}
+.hub-compact-header :is(.hub-mobile-brand,.help-video-button,.theme-toggle,.hub-header-signout-icon):focus-visible{outline:2px solid var(--hub-accent);outline-offset:2px}

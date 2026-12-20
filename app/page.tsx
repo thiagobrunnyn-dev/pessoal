@@ -14,7 +14,7 @@ export async function generateMetadata() {
     ? {title: 'Visão Geral da Operação'}
     : {
         title: {absolute: 'Mobíliza | Estrutura para o seu próximo passo'},
-        description: 'Conheça as soluções da Mobíliza em hospedagem corporativa, lavanderia industrial e manutenção, envie uma solicitação ou acesse o painel da equipe.',
+        description: 'Conheça as soluções da Mobíliza em hospedagem corporativa, lavanderia industrial e manutenção. Fale com a equipe comercial da Mobíliza.',
       };
 }
 

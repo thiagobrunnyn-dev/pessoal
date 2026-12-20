@@ -1,4 +1,5 @@
 'use client';
+import {PdfInventoryProposals,type PdfProposal} from './property-pdf-imports';
 import PhotoFileControls from './photo-file-controls';
 
 import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
@@ -30,6 +31,7 @@ function FurnitureForProperty({propertyId}: {propertyId: string}) {
   const [data, setData] = useState<FurnitureResponse | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [loading, setLoading] = useState(true), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [pdfProposals,setPdfProposals]=useState<PdfProposal[]>([]);
   const [editingList, setEditingList] = useState(false),[standardList,setStandardList]=useState(false);
   const [editing, setEditing] = useState<FurnitureItem | null>(null), [gallery, setGallery] = useState<FurnitureItem | null>(null);
   const generation = useRef(0), pending = useRef<AbortController | null>(null);
@@ -62,6 +64,8 @@ function FurnitureForProperty({propertyId}: {propertyId: string}) {
   ].filter(group => group.items.length || furniture.environments.some(environment => environment.id === group.id)) : [];
   return <section className="panel property-furniture" aria-labelledby={'furniture-title-' + propertyId}>
     <div className="pf-heading"><div><h2 id={'furniture-title-' + propertyId}>Mobília do imóvel</h2><p className="muted">Ambientes, móveis e equipamentos cadastrados para este imóvel.</p></div><button type="button" className="button secondary pf-compact" disabled={loading || editingList || !!editing || !!gallery} onClick={() => void load(selectedId, true)} aria-label="Atualizar lista de mobília"><RefreshCw size={17}/><span>Atualizar</span></button></div>
+    <PdfInventoryProposals propertyId={propertyId} disabled={loading||editingList||!!editing||!!gallery||furniture?.can_edit===false||!!furniture&&furniture.source_kind!=='property'||!furniture&&!!data?.sources.length} onReview={items=>{setPdfProposals(items);setStandardList(false);setEditingList(true);}}/>
+    {furniture&&furniture.source_kind!=='property'&&<p className="muted">Sugestões de PDF não são aplicadas a mobilizações de origem. Confira a lista vinculada ao imóvel com a gestão.</p>}
     {notice && <p className="visit-success" role="status">{notice}</p>}
     {error && <p className="error" role="alert">{error}{furniture ? ' A lista exibida é da última leitura concluída.' : ''}</p>}
     {furniture?.source_kind !== 'property' && !!data?.sources.length && <label className="field pf-source"><span>Mobilização de origem</span><select value={selectedId} disabled={loading || editingList || !!editing || !!gallery} onChange={event => { const id = event.target.value; setSelectedId(id); setNotice(''); if (id) void load(id); else { generation.current++; pending.current?.abort(); setData(previous => previous ? {...previous, furniture: null, selected_mobilization_id: null} : null); } }}><option value="">Selecione a mobilização</option>{data.sources.map(row => <option key={row.id} value={row.id}>{sourceLabel(row)}</option>)}</select>{data.sources.length > 1 && <small>Escolha a empresa e o centro de custo para ver a lista correspondente.</small>}</label>}
@@ -83,7 +87,7 @@ function FurnitureForProperty({propertyId}: {propertyId: string}) {
         </article>;
       })}</div></section>)}
     </>}
-    {editingList && <FurnitureStructureDialog initialStandard={standardList} propertyId={propertyId} furniture={furniture ?? null} onClose={() => setEditingList(false)} onSaved={async () => { setEditingList(false); setNotice('Mobília salva. Use Editar item para incluir fotos.'); await load(selectedId, true); }}/>}
+    {editingList && <FurnitureStructureDialog initialPdf={pdfProposals} initialStandard={standardList} propertyId={propertyId} furniture={furniture ?? null} onClose={() => {setEditingList(false);setPdfProposals([]);}} onSaved={async () => { setEditingList(false);setPdfProposals([]); setNotice('Mobília salva. Use Editar item para incluir fotos.'); await load(selectedId, true); }}/>}
     {furniture && editing && <ItemUpdateDialog key={furniture.id + ':' + editing.id} propertyId={propertyId} furniture={furniture} item={editing} onClose={() => setEditing(null)} onSaved={async () => { setEditing(null); setNotice('Item atualizado. As informações e evidências foram registradas no histórico da lista.'); await load(furniture.source_kind === 'property' ? '' : furniture.id, true); }}/>}
     {furniture && gallery && <ItemPhotosDialog key={furniture.id + ':' + gallery.id} propertyId={propertyId} furniture={furniture} item={gallery} onClose={() => setGallery(null)}/>}
   </section>;
