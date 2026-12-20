@@ -18,37 +18,82 @@ type Maps = {
 };
 type MapsWindow = Window & {google?: {maps?: Maps}; __mblGoogleReady?: () => void; gm_authFailure?: () => void};
 let sdk: Promise<Maps> | null = null;
-const authListeners = new Set<() => void>();
-let failed = false;
+const authListeners = new Set<(message: string) => void>();
+let authError = '';
+// Console local do editor. Nunca registrar o evento, endereço do script, chave ou ponto.
+const sdkCodes = new Set(['RefererNotAllowedMapError','ApiNotActivatedMapError','ApiTargetBlockedMapError',
+  'BillingNotEnabledMapError','InvalidKeyMapError','OverQuotaMapError','MissingKeyMapError','ExpiredKeyMapError',
+  'ProjectDeniedMapError','DeletedApiProjectMapError','InvalidClientIdMapError','RefererDeniedMapError',
+  'NoApiKeys','InvalidKey','RetiredVersion','InvalidVersion','ApiProjectMapError',
+  'TOSViolationMapError','ClientIdLooksLikeKey','InvalidChannel','InvalidClientId','InvalidSignature']);
+function diagnostic(text: string) {
+  const match = /Google Maps JavaScript API (error|warning):\s*(?:([A-Za-z]+)\b)?/i.exec(text);
+  if (!match) return null;
+  if (match[2] && sdkCodes.has(match[2])) return match[2];
+  return match[1].toLowerCase() === 'warning' ? 'unknown_sdk_warning' : 'unknown_sdk_error';
+}
+export function observeMapsErrors() {
+  // Somente no iframe após consentimento. A API pode usar console sem disparar ErrorEvent.
+  if (window.parent === window) return () => {};
+  const sink = window.console;
+  const warn = sink.warn;
+  const wrap = (channel: 'error'|'warn') => {
+    const original = sink[channel];
+    const handler = (...args: unknown[]) => {
+      const text = args.map(arg => typeof arg === 'string' ? arg : arg instanceof Error ? arg.message : '').join(' ');
+      const code = diagnostic(text.replace(/%[scoOdif]/g,''));
+      if (code) original.call(sink,'[Mobíliza Maps]', 'console.' + channel, code);
+      else original.apply(sink,args);
+    };
+    try {sink[channel] = handler;} catch {return () => {};}
+    return () => {if (sink[channel] === handler) sink[channel] = original;};
+  };
+  const undoError = wrap('error'), undoWarn = wrap('warn');
+  const onError = (event: ErrorEvent) => {
+    const code = diagnostic(event.message || '');
+    if (code) warn.call(sink,'[Mobíliza Maps]', 'window.error', code);
+  };
+  window.addEventListener('error', onError);
+  return () => {window.removeEventListener('error', onError); undoError(); undoWarn();};
+}
 export const validMapPoint = (value: unknown): value is MapPoint => {
   if (!value || typeof value !== 'object') return false;
   const p = value as MapPoint;
   return Number.isFinite(p.latitude) && Math.abs(p.latitude) <= 90 && Number.isFinite(p.longitude) && Math.abs(p.longitude) <= 180 &&
     (p.accuracy_m === undefined || p.accuracy_m === null || Number.isFinite(p.accuracy_m) && p.accuracy_m >= 0);
 };
-export function listenForMapsAuthFailure(callback: () => void) {
+export function listenForMapsAuthFailure(callback: (message: string) => void) {
   authListeners.add(callback);
-  if (failed) callback();
+  if (authError) callback(authError);
   return () => {authListeners.delete(callback);};
 }
 export function loadGoogleMaps(browserKey: string): Promise<Maps> {
+  if (authError) return Promise.reject(new Error(authError));
   if (sdk) return sdk;
   sdk = new Promise((resolve, reject) => {
     const target = window as MapsWindow;
     const script = document.createElement('script');
-    const fail = () => {
+    let failed = false;
+    const fail = (message: string, code: 'gm_authFailure'|'timeout'|'script_error'|'incomplete_sdk') => {
+      if (failed) return;
       failed = true;
+      console.warn('[Mobíliza Maps]', code);
+      window.clearTimeout(timer);
       script.remove();
-      for (const callback of authListeners) callback();
-      reject(new Error('Google Maps não carregou. Use OpenStreetMap ou feche e tente novamente.'));
+      if (code === 'gm_authFailure') {
+        authError = message;
+        for (const callback of authListeners) callback(message);
+      }
+      reject(new Error(message));
     };
-    const timer = window.setTimeout(fail, 15000);
-    target.gm_authFailure = () => {window.clearTimeout(timer); fail();};
+    const timer = window.setTimeout(() => fail('O Google Maps demorou para responder. Verifique a conexão ou use o OpenStreetMap.', 'timeout'), 15000);
+    target.gm_authFailure = () => fail('O Google recusou o mapa. Peça ao ADM que confira a chave, a Maps JavaScript API e a autorização de ' +
+      window.location.origin + ' no Google Cloud. Você pode usar o OpenStreetMap.', 'gm_authFailure');
     target.__mblGoogleReady = () => {
       window.clearTimeout(timer);
       if (failed) return;
       const maps = target.google?.maps;
-      if (!maps?.Map || !maps.OverlayView) {fail(); return;}
+      if (!maps?.Map || !maps.OverlayView) {fail('O Google Maps não iniciou. Tente novamente ou use o OpenStreetMap.', 'incomplete_sdk'); return;}
       resolve(maps);
     };
     const url = new URL('https://maps.googleapis.com/maps/api/js');
@@ -57,12 +102,16 @@ export function loadGoogleMaps(browserKey: string): Promise<Maps> {
     script.async = true;
     script.referrerPolicy = 'origin';
     script.nonce = document.querySelector<HTMLScriptElement>('script[nonce]')?.nonce || '';
-    script.onerror = () => {window.clearTimeout(timer); fail();};
+    script.onerror = () => fail('O Google Maps não carregou. Confira a conexão ou use o OpenStreetMap.', 'script_error');
     script.src = url.toString();
     // URL, response and key are not logged, persisted or put into React props/storage.
     document.head.appendChild(script);
   });
-  return sdk;
+  const current = sdk;
+  void current.catch(() => {
+    if (sdk === current && !authError) sdk = null;
+  });
+  return current;
 }
 export function createGooglePointMap(maps: Maps, container: HTMLElement, initial: MapPoint | null, onSelect: (point: MapPoint) => void) {
   const map = new maps.Map(container, {

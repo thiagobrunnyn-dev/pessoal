@@ -1,11 +1,12 @@
 import {RequestError} from './http-security';
 import {boundedResponse, objectBody} from './n8n-service';
 import {WHATSAPP_GROUP_JID} from './whatsapp';
+import type {IntegrationDeliveryHealth} from './integration-health-model';
 
 type DeliveryConfig = {url?: string; token?: string; session?: string};
 export type DeliveryPayload = {event_id: string; chatId: string; text: string;
   file?: {mimetype: 'application/pdf'; filename: string; data: string}};
-export function createN8nDelivery(config: () => DeliveryConfig, transport: typeof fetch = fetch) {
+export function createN8nDelivery(config: () => DeliveryConfig, transport: typeof fetch = fetch, now:()=>Date=()=>new Date()) {
   const send = async (body: unknown) => {
     const c = config();
     if (!c.url || !/^https:\/\/n8n\.example\.invalid\/webhook\/mobiliza-api-delivery$/.test(c.url) ||
@@ -43,5 +44,28 @@ export function createN8nDelivery(config: () => DeliveryConfig, transport: typeo
     }
     return {provider_id: response.provider_id};
   };
-  return {ready, deliver};
+  /** A fixed dry-run probe. No event id, destination, text or file can enter this call. */
+  const inspect = async ():Promise<IntegrationDeliveryHealth> => {
+    const checked_at=now().toISOString();
+    const report=(n8n:IntegrationDeliveryHealth['n8n'],whatsapp:IntegrationDeliveryHealth['whatsapp'],session_status:string|null,message:string|null):IntegrationDeliveryHealth=>({checked_at,n8n,whatsapp,session_status,message});
+    let c:DeliveryConfig;
+    try {
+      c=config();
+      if (!c.url || !/^https:\/\/n8n\.example\.invalid\/webhook\/mobiliza-api-delivery$/.test(c.url) || !c.token || !/^[a-f0-9]{64}$/.test(c.token) || !c.session || !/^[A-Za-z0-9._:-]{1,80}$/.test(c.session)) return report('not_configured','unknown',null,'A consulta de entrega ainda não está configurada.');
+    } catch {return report('not_configured','unknown',null,'A consulta de entrega ainda não está configurada.');}
+    let response:Response;
+    try {response=await transport(c.url,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12_000),headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.token},body:JSON.stringify({dry_run:true,session:c.session})});}
+    catch {return report('unreachable','unknown',null,'Não foi possível alcançar a ponte de entrega.');}
+    if(!response.ok){try{await response.body?.cancel();}catch{}return report('unknown','unknown',null,'A ponte não confirmou a consulta de saúde.');}
+    let value:Record<string,unknown>;
+    try {value=objectBody(await boundedResponse(response,4096));}
+    catch {return report('unknown','unknown',null,'A ponte respondeu sem um resultado de saúde válido.');}
+    if(typeof value.ready!=='boolean'||value.messages_sent!==0||typeof value.session_status!=='string')return report('unknown','unknown',null,'A ponte respondeu sem um resultado de saúde válido.');
+    const known=['WORKING','FAILED','STOPPED','STARTING','SCAN_QR_CODE','UNKNOWN'];
+    const status=known.includes(value.session_status)?value.session_status:'UNKNOWN';
+    if(value.ready===true&&status==='WORKING')return report('reachable','connected',status,null);
+    if(value.ready===false&&['FAILED','STOPPED','STARTING','SCAN_QR_CODE'].includes(status))return report('reachable','disconnected',status,'A sessão WhatsApp não está pronta para entregas.');
+    return report('reachable','unknown',status,'A ponte respondeu, mas não confirmou a sessão e a conta esperadas.');
+  };
+  return {ready, deliver, inspect};
 }

@@ -1,6 +1,8 @@
 'use client';
 /* eslint-disable @next/next/no-html-link-for-pages -- Native navigation is required by the deployed Worker router. */
 /* eslint-disable @next/next/no-img-element -- The shared fixed-size local logo follows the existing app header. */
+import {datedParts} from '../components/metric-series';
+import MetricChart from '../components/metric-chart';
 
 import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {Archive, ArrowLeft, CarFront, History, Pencil, Plus, RefreshCw, RotateCcw, Search, X} from 'lucide-react';
@@ -98,6 +100,7 @@ export default function VehiclesDirectory({displayName, accessTitle}: {displayNa
     if (entry && !window.confirm('Sair sem salvar este formulário?')) event.preventDefault();
   }
   const occupied = !!entry || !!historyId;
+  const dates = datedParts(data?.vehicles||[],v=>v.created_at,'Cadastros');
 
   return <>
     <header className="topbar">
@@ -123,6 +126,17 @@ export default function VehiclesDirectory({displayName, accessTitle}: {displayNa
           <label className="field"><span>Situação</span><select value={status} disabled={occupied} onChange={event => {setStatus(event.target.value); setPage(0);}}><option value="active">Ativos</option><option value="archived">Arquivados</option><option value="all">Todos</option></select></label>
           <button type="submit" className="button secondary" disabled={occupied || loading}><Search size={18}/>Buscar</button>
         </form>
+        {!occupied && !loading && !error && data && data.vehicles.length>0 && <div className="op-chart-grid">
+          <MetricChart title="Frota por ano" seriesLabel={data.page || data.has_more ? undefined : dates.seriesLabel} totalLabel="Veículos" variant="bars"
+            caption={data.page || data.has_more ? 'Somente os veículos da página '+(data.page+1) : 'Veículos do filtro atual'}
+            parts={[
+              {label:'Até 2014', ...dates.part(v=>v.year!=null && v.year<2015), tone:'violet'},
+              {label:'2015 a 2019', ...dates.part(v=>v.year!=null && v.year>=2015 && v.year<2020), tone:'blue'},
+              {label:'2020 a 2024', ...dates.part(v=>v.year!=null && v.year>=2020 && v.year<2025), tone:'teal'},
+              {label:'A partir de 2025', ...dates.part(v=>v.year!=null && v.year>=2025), tone:'orange'},
+              {label:'Ano não informado', ...dates.part(v=>v.year==null), tone:'slate'},
+            ]}/>
+        </div>}
         {loading ? <p role="status">Carregando veículos…</p> : !data ? <div className="empty"><h3>Lista indisponível</h3><button className="button secondary" type="button" onClick={() => void load()}>Tentar novamente</button></div>
           : !data.vehicles.length ? <div className="empty"><div className="empty-icon"><CarFront size={30}/></div><h3>Nenhum veículo neste filtro</h3><p>Altere a busca ou cadastre um veículo.</p></div>
             : data.vehicles.map(vehicle => <article key={vehicle.id} className="handover-card vehicle-card">

@@ -1,0 +1,444 @@
+/* Property, lodging and handover screens. Keep their paper layouts and semantic
+   status colours independent of the dashboard theme. */
+@media screen {
+  :root .hub-workspace .app-content :is(.properties, .property-sheet, .occ-shell, .property-import,
+    .people-shell, .mobilizations-shell, .handover-shell, .mural-shell) {
+    --housing-gap: clamp(12px,1.15vw,18px);
+    --housing-pad: clamp(14px,1.4vw,22px);
+    --housing-link: color-mix(in srgb,var(--panel-blue) 77%,var(--hub-ink));
+    --housing-tint: color-mix(in srgb,var(--panel-blue) 8%,var(--hub-surface));
+    --housing-edge: color-mix(in srgb,var(--panel-blue) 34%,var(--hub-line));
+    --housing-soft: color-mix(in srgb,var(--panel-warm) 8%,var(--hub-surface));
+    --housing-label: 700 11px/1.45 var(--font-sans);
+  }
+
+  /* Reuse the dashboard's number hierarchy on the lodging and operations totals. */
+  :root .hub-workspace .app-content :is(.occ-overview,.occ-panel,.occ-property-card,.occ-room-card,
+    .property-sheet .property-overview,.property-import .pi-panel,.mural-card) {
+    padding: var(--housing-pad);
+    border: 1px solid var(--hub-line);
+    border-radius: var(--panel-radius);
+    background: var(--panel-surface);
+    color: var(--hub-ink);
+    box-shadow: var(--panel-shadow);
+  }
+  :root .hub-workspace .occ-shell .occ-overview { margin: 0 0 var(--housing-gap); }
+  :root .hub-workspace .app-content :is(.occ-summary,.occ-property-grid,.occ-room-grid,
+    .handover-shell>.stats,.mobilization-stats,.mural-grid) { gap: var(--housing-gap); }
+  :root .hub-workspace .app-content :is(.occ-stat,.occ-report-totals>div,
+    .handover-shell>.stats>.stat,.mobilization-stats>.stat) {
+    --stat-ink: var(--panel-warm);
+    position: relative;
+    display: grid;
+    gap: 10px 7px;
+    grid-template-columns: minmax(0,1fr) auto;
+    grid-template-rows: auto 1fr;
+    align-content: stretch;
+    align-items: center;
+    min-width: 0;
+    min-height: 108px;
+    padding: var(--housing-pad);
+    background: radial-gradient(ellipse at left bottom,color-mix(in srgb,var(--stat-ink) 12%,transparent),transparent 70%),var(--panel-surface);
+    color: var(--hub-ink);
+    border: 1px solid var(--hub-line);
+    border-radius: var(--panel-radius);
+    box-shadow: var(--panel-shadow);
+  }
+  :root .hub-workspace .app-content :is(.occ-stat,.occ-report-totals>div,
+    .handover-shell>.stats>.stat,.mobilization-stats>.stat)::before {
+    content: "";
+    position: absolute;
+    inset: 0 15% auto;
+    height: 1px;
+    background: linear-gradient(90deg,transparent,var(--stat-ink),transparent);
+    opacity: .72;
+    pointer-events: none;
+  }
+  :root .hub-workspace .app-content :is(.occ-stat:nth-child(2),.occ-report-totals>div:nth-child(2),
+    .handover-shell>.stats>.stat:nth-child(3),.mobilization-stats>.stat:first-child) { --stat-ink: var(--housing-link); }
+  :root .hub-workspace .app-content :is(.occ-stat:nth-child(3),.occ-report-totals>div:first-child,
+    .handover-shell>.stats>.stat:nth-child(2),.mobilization-stats>.stat:nth-child(3)) { --stat-ink: var(--panel-teal); }
+  :root .hub-workspace .app-content .mobilization-stats>.stat:nth-child(2) { --stat-ink: var(--late-ink,var(--panel-warm)); }
+  :root .hub-workspace .app-content :is(.occ-stat,.occ-report-totals>div,
+    .handover-shell>.stats>.stat,.mobilization-stats>.stat)>span {
+    grid-column: 1/-1;
+    grid-row: 1;
+    margin: 0;
+    font: var(--housing-label);
+    letter-spacing: .065em;
+    text-transform: uppercase;
+    color: var(--hub-muted);
+    overflow-wrap: anywhere;
+  }
+  :root .hub-workspace .app-content :is(.occ-stat,.occ-report-totals>div,
+    .handover-shell>.stats>.stat,.mobilization-stats>.stat)>strong {
+    grid-column: 1;
+    grid-row: 2;
+    font: 750 clamp(28px,2.5vw,40px)/1.12 Manrope,var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.045em;
+    color: var(--stat-ink);
+    overflow-wrap: anywhere;
+  }
+  :root[data-theme=dark] .hub-workspace .app-content :is(.occ-stat,.occ-report-totals>div,
+    .handover-shell>.stats>.stat,.mobilization-stats>.stat)>strong {
+    text-shadow: 0 0 16px color-mix(in srgb,currentColor 38%,transparent);
+  }
+  :root .hub-workspace .app-content :is(.occ-stat,.handover-shell>.stats>.stat,.mobilization-stats>.stat)>svg {
+    grid-column: 2;
+    grid-row: 2;
+    margin: 0;
+    width: 22px;
+    height: 22px;
+    color: var(--stat-ink);
+  }
+  :root .hub-workspace .app-content .occ-summary .occ-stat>.occ-stat-text {
+    color: var(--hub-ink);
+    font-size: clamp(16px,1.35vw,21px);
+    letter-spacing: -.02em;
+    text-shadow: none;
+  }
+  :root .hub-workspace .app-content .property-sheet .occ-summary--property { grid-template-columns: minmax(0,1fr); }
+  :root .hub-workspace .app-content .occ-summary .occ-stat--occupancy>strong {
+    grid-row: 1;
+    font-size: clamp(19px,1.65vw,26px);
+  }
+  :root .hub-workspace .app-content .occ-summary .occ-stat--occupancy>span {
+    grid-row: 2;
+    font-size: 14px;
+    font-weight: 550;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  :root .hub-workspace .app-content .occ-summary .occ-stat--occupancy>svg { grid-row: 1; }
+
+  /* Catalog. Keep the state filter and search side by side when there is room. */
+  :root .hub-workspace .app-content .properties {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+  }
+  :root .hub-workspace .app-content .properties>* { grid-column: 1/-1; min-width: 0; }
+  :root .hub-workspace .properties :is(.property-state-filter,.property-list-search) {
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    align-self: end;
+  }
+  :root .hub-workspace .properties .property-state-filter select { width: 100%; min-width: 0; min-height: 46px; }
+  :root .hub-workspace .properties .property-list-search .button { margin-top: 0; }
+  :root .hub-workspace .properties :is(#property-search-hint,#property-search-count) { font-size: 13px; line-height: 1.5; }
+  :root .hub-workspace .properties #property-search-count { margin: 0; color: var(--housing-link); font-weight: 650; }
+  :root .hub-workspace .app-content :is(.property-proximity,.occ-filters,.handover-shell .handover-filters,
+    .people-shell .people-filter-panel,.mobilizations-shell .mobilization-filters,.mural-shell .mural-filter) {
+    background: var(--hub-surface-2);
+    border: 1px solid var(--hub-line);
+    border-radius: 11px;
+    color: var(--hub-ink);
+  }
+  :root .hub-workspace .app-content :is(.property-proximity,.occ-filters,.handover-shell .handover-filters,
+    .mobilizations-shell .mobilization-filters,.mural-shell .mural-filter) { padding: 12px; }
+  :root .hub-workspace .properties .property-proximity { margin: 0 0 12px; gap: 10px 16px; }
+  :root .hub-workspace .properties .property-proximity>.button { margin: 0; }
+  :root .hub-workspace .properties .property-proximity>p.muted { flex: 1 1 280px; font-size: 13px; color: var(--hub-muted); }
+  :root .hub-workspace .app-content :is(.property-state-heading,.people-sector-heading) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0;
+    border: 0;
+    margin-bottom: 12px;
+  }
+  :root .hub-workspace .app-content :is(.property-state-heading,.people-sector-heading)::before {
+    content: "";
+    flex: 1;
+    order: 1;
+    height: 1px;
+    background: linear-gradient(90deg,var(--housing-edge),var(--hub-line-soft));
+  }
+  :root .hub-workspace .app-content :is(.property-state-heading,.people-sector-heading)>span {
+    order: 2;
+    border: 1px solid var(--housing-edge);
+    padding: 4px 10px;
+    border-radius: 7px;
+    color: var(--housing-link);
+    background: var(--housing-tint);
+    font-size: 12px;
+    font-weight: 650;
+  }
+  :root .hub-workspace .properties .property-state-group .property-grid {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,410px),1fr));
+    gap: var(--housing-gap);
+  }
+  :root .hub-workspace .properties .property-state-group .property-grid>article {
+    display: grid;
+    grid-template-columns: 60px minmax(0,1fr);
+    align-items: center;
+    align-content: start;
+    gap: 10px 14px;
+    min-width: 0;
+    padding: var(--housing-pad);
+    background: var(--panel-surface);
+    border-radius: var(--panel-radius);
+    border: 1px solid var(--hub-line);
+    box-shadow: var(--panel-shadow);
+  }
+  :root .hub-workspace .properties .property-grid .property-front-thumbnail {
+    width: 60px;
+    height: 60px;
+    background: var(--housing-tint);
+    border: 1px solid var(--housing-edge);
+    border-radius: 11px;
+    color: var(--housing-link);
+  }
+  :root .hub-workspace .properties .property-thumbnail-placeholder small { color: var(--hub-muted); font-size: 11px; }
+  :root .hub-workspace .properties .property-card-body { display: contents; }
+  :root .hub-workspace .properties .property-card-body>:not(.property-card-title) { grid-column: 1/-1; margin: 0; }
+  :root .hub-workspace .properties .property-card-title { align-items: center; min-width: 0; flex-wrap: wrap; gap: 4px; }
+  :root .hub-workspace .properties .property-card-title>h3 { flex: 1 1 130px; padding: 0; margin: 0; color: var(--hub-ink); }
+  :root .hub-workspace .properties .property-card-title .card-tools { gap: 2px; }
+  :root .hub-workspace .properties .property-card-body .property-furniture-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 13px;
+    border-radius: 9px;
+    border: 1px solid var(--housing-edge);
+    color: var(--housing-link);
+    background: var(--housing-tint);
+    font-size: 14px;
+    text-decoration: none;
+  }
+  :root .hub-workspace .properties .property-card-body .property-furniture-link::after {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: rotate(45deg);
+  }
+  :root .hub-workspace .app-content :is(.properties,.property-sheet) .property-characteristics {
+    border: 1px solid var(--hub-line-soft);
+    background: var(--hub-surface-2);
+    border-radius: 10px;
+    padding: 12px;
+    gap: 12px;
+  }
+  :root .hub-workspace .app-content :is(.properties,.property-sheet,.handover-shell,.mobilizations-shell,.people-shell) :is(.property-characteristics,.handover-details,.property-catalog-summary,.pf-quantities) dt {
+    color: var(--hub-muted);
+    font-size: 12px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  :root .hub-workspace .app-content :is(.properties,.property-sheet,.handover-shell,.mobilizations-shell,.people-shell) :is(.property-characteristics,.handover-details,.property-catalog-summary,.pf-quantities) dd:not(.pf-missing) {
+    color: var(--hub-ink);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+  :root .hub-workspace .app-content :is(.properties,.property-sheet) .property-characteristics--capacity>div:last-child dd { color: var(--housing-link); }
+
+  /* Property sheet and its embedded lodging, furniture and document sections. */
+  :root .hub-workspace.app-workspace.executive-design .app-content .property-sheet .property-overview {
+    background: radial-gradient(ellipse at top right,var(--housing-tint),transparent 70%),var(--panel-surface);
+    color: var(--hub-ink);
+  }
+  :root .hub-workspace .app-content .property-sheet .property-overview-back { color: var(--hub-muted); }
+  :root .hub-workspace .app-content .property-overview-heading { margin: 6px 0 18px; }
+  :root .hub-workspace .app-content .property-overview-heading p {
+    font: var(--housing-label);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--panel-warm);
+  }
+  :root .hub-workspace .app-content .property-overview-heading h1 {
+    color: var(--hub-ink);
+    font: 750 clamp(26px,2.4vw,36px)/1.15 Manrope,var(--font-sans);
+    letter-spacing: -.045em;
+  }
+  :root .hub-workspace .app-content .property-overview :is(.property-overview-nav>a,.property-overview-notices) {
+    background: var(--hub-surface-2);
+    color: var(--hub-ink);
+    border: 1px solid var(--hub-line);
+    border-radius: 10px;
+    font-size: 14px;
+    min-height: 49px;
+  }
+  :root .hub-workspace .app-content .property-overview :is(.property-overview-nav>a,.property-overview-notices) svg { color: var(--housing-link); }
+  :root .hub-workspace .app-content .property-overview .property-overview-nav>a:first-child svg { color: var(--panel-warm); }
+  :root .hub-workspace .app-content .property-overview .property-overview-notices { background: transparent; }
+  :root .hub-workspace .app-content .property-overview a:focus-visible { outline-color: var(--panel-warm); }
+  :root .hub-workspace .app-content .property-sheet section[id]:target { scroll-margin-block-start: 84px; }
+  :root .hub-workspace .app-content .property-sheet section[id]:target>.panel,
+  :root .hub-workspace .app-content .property-sheet .panel:target { border-color: var(--housing-edge); }
+  :root .hub-workspace .app-content .property-sheet :is(.property-catalog-summary,.pf-item,.piv-row,.pdf-import-record) {
+    border: 1px solid var(--hub-line);
+    border-radius: 11px;
+    background: var(--hub-surface-2);
+    padding: 14px;
+    color: var(--hub-ink);
+  }
+  :root .hub-workspace .app-content .property-sheet :is(.pf-quantities,.property-catalog-summary dl) {
+    gap: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+  :root .hub-workspace .app-content .property-sheet .pf-quantities>div {
+    padding: 10px;
+    background: var(--hub-surface);
+    border: 1px solid var(--hub-line-soft);
+    border-radius: 9px;
+  }
+  :root .hub-workspace .app-content .property-sheet .pf-quantities>div:nth-child(2) dd { color: var(--panel-teal); }
+  :root .hub-workspace.app-workspace.executive-design .app-content .property-sheet .property-return {
+    --rn-accent: var(--panel-warm);
+    --rn-card: var(--hub-surface);
+    --rn-inset: var(--hub-surface-2);
+    --rn-border: var(--hub-line);
+    --rn-ink: var(--hub-ink);
+    --rn-muted: var(--hub-muted);
+    border-radius: var(--panel-radius);
+    background: var(--panel-surface);
+    box-shadow: var(--panel-shadow);
+  }
+  :root .hub-workspace .app-content .property-return :is(.return-secondary,.return-tracking>div) {
+    background: var(--rn-inset);
+    color: var(--rn-ink);
+  }
+  :root .hub-workspace .app-content .property-return :is(.return-tracking,.return-history) a { color: var(--housing-link); }
+  :root[data-theme=light] .hub-workspace .app-content .property-return input { color-scheme: light; }
+  :root[data-theme=light] .hub-workspace .app-content .property-return .return-note { background: #e5f5ef; color: #205044; }
+  :root[data-theme=light] .hub-workspace .app-content .property-return .return-error { background: #fff1e8; color: #873612; }
+
+  /* Operational capacity tracks retain the live percentage set by the room component. */
+  :root .hub-workspace .app-content .occ-property-grid {
+    grid-template-columns: repeat(auto-fill,minmax(min(100%,296px),1fr));
+  }
+  :root .hub-workspace .app-content :is(.occ-kicker,.occ-capacity-note) { color: var(--panel-warm); }
+  :root .hub-workspace .app-content :is(.occ-house-icon,.occ-room-icon,.occ-guest-avatar) {
+    color: var(--housing-link);
+    background: var(--housing-tint);
+    border: 1px solid var(--housing-edge);
+    border-radius: 11px;
+  }
+  :root .hub-workspace .app-content .occ-room-icon { min-width: 44px; }
+  :root .hub-workspace .app-content :is(.occ-card-metrics,.occ-room-status) {
+    padding: 11px;
+    border-radius: 10px;
+    background: var(--hub-surface-2);
+    border: 1px solid var(--hub-line-soft);
+    color: var(--hub-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  :root .hub-workspace .app-content .occ-card-metrics { gap: 8px; }
+  :root .hub-workspace .app-content .occ-card-metrics>span { color: var(--hub-muted); line-height: 1.4; }
+  :root .hub-workspace .app-content .occ-card-metrics strong {
+    font: 750 16px/1.3 Manrope,var(--font-sans);
+    color: var(--hub-ink);
+    margin-bottom: 4px;
+  }
+  :root .hub-workspace .app-content .occ-card-metrics>span:first-child strong { color: var(--housing-link); }
+  :root .hub-workspace .app-content .occ-room-card .occ-capacity-track { height: 7px; border-radius: 7px; background: var(--hub-line); }
+  :root .hub-workspace .app-content .occ-room-card .occ-capacity-track>span {
+    background: linear-gradient(90deg,#ca4c0e,#eb7135 65%,#ffa265);
+    border-radius: inherit;
+  }
+  :root .hub-workspace .app-content .occ-residents>li { border-color: var(--hub-line-soft); }
+  :root .hub-workspace .app-content .occ-residents .occ-slot { color: var(--panel-warm); background: var(--housing-soft); border-radius: 7px; }
+  :root .hub-workspace .app-content .occ-person-identity>strong { color: var(--hub-ink); }
+  :root .hub-workspace .app-content :is(.occ-stay-meta,.occ-room-empty,.occ-location,.occ-help,.occ-section-heading p) { color: var(--hub-muted); }
+
+  /* Guest and staff directories share the profile card component. */
+  :root .hub-workspace .app-content :is(.people-shell,.mobilizations-shell,.handover-shell) .handover-card {
+    min-width: 0;
+    margin: var(--housing-gap) 0 0;
+    padding: var(--housing-pad);
+    border-radius: var(--panel-radius);
+    border: 1px solid var(--hub-line);
+    color: var(--hub-ink);
+    background: var(--panel-surface);
+    box-shadow: var(--panel-shadow);
+  }
+  :root .hub-workspace .app-content :is(.people-shell,.mobilizations-shell,.handover-shell) .handover-details {
+    padding: 13px;
+    margin: 12px 0;
+    border-radius: 10px;
+    background: var(--hub-surface-2);
+    border: 1px solid var(--hub-line-soft);
+  }
+  :root .hub-workspace .app-content .people-shell .people-card-heading img {
+    border: 1px solid var(--housing-edge);
+    box-shadow: 0 0 15px color-mix(in srgb,var(--panel-blue) 9%,transparent);
+  }
+  :root .hub-workspace .app-content .people-card .people-control {
+    font: var(--housing-label);
+    color: var(--housing-link);
+    letter-spacing: .065em;
+  }
+  :root .hub-workspace .app-content .people-card .people-completeness { margin-top: 4px; }
+  :root .hub-workspace .app-content :is(.people-filter-panel>summary,.occ-report>summary,.occ-history summary) {
+    color: var(--hub-ink);
+    font: 650 16px/1.45 Manrope,var(--font-sans);
+    letter-spacing: -.02em;
+  }
+  :root .hub-workspace .app-content :is(.mural-grid,.mobilization-filters) { gap: var(--housing-gap); }
+  :root .hub-workspace .app-content .mural-grid { grid-template-columns: repeat(auto-fill,minmax(min(100%,300px),1fr)); }
+  :root .hub-workspace .app-content .mural-card-title>svg { color: var(--housing-link); }
+  :root .hub-workspace .app-content .mural-card .mural-meta { padding-block: 10px; color: var(--hub-muted); border-block: 1px solid var(--hub-line-soft); }
+  :root .hub-workspace .app-content .property-import :is(.pi-muted,.pi-hint,.pi-status) { color: var(--hub-muted); }
+  :root .hub-workspace .app-content .property-import input[type=file]::file-selector-button {
+    background: var(--housing-tint);
+    border-color: var(--housing-edge);
+    color: var(--housing-link);
+    border-radius: 9px;
+  }
+}
+
+@media screen and (min-width: 930px) {
+  :root .hub-workspace .app-content .properties { grid-template-columns: minmax(200px,.85fr) minmax(0,2fr); column-gap: 14px; }
+  :root .hub-workspace .properties>.property-state-filter { grid-column: 1; }
+  :root .hub-workspace .properties>.property-list-search { grid-column: 2; }
+}
+
+@media screen and (max-width: 929px) {
+  :root .hub-workspace .properties>.property-list-search { margin-top: 12px; }
+  :root .hub-workspace .app-content .occ-summary:not(.occ-summary--property) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+@media screen and (max-width: 680px) {
+  :root .hub-workspace .app-content :is(.properties,.property-sheet,.occ-shell,.property-import,
+    .people-shell,.mobilizations-shell,.handover-shell,.mural-shell) { --housing-gap: 10px; --housing-pad: 12px; }
+  :root .hub-workspace .app-content :is(.occ-stat,.occ-report-totals>div,
+    .handover-shell>.stats>.stat,.mobilization-stats>.stat) { gap: 6px 4px; min-height: 94px; padding: 11px; }
+  :root .hub-workspace .app-content :is(.occ-stat,.handover-shell>.stats>.stat,.mobilization-stats>.stat)>svg { width: 18px; height: 18px; }
+  :root .hub-workspace .app-content :is(.occ-stat,.occ-report-totals>div,
+    .handover-shell>.stats>.stat,.mobilization-stats>.stat)>span { letter-spacing: .035em; }
+  :root .hub-workspace .app-content .property-sheet .pf-quantities { grid-template-columns: 1fr; }
+  :root .hub-workspace .app-content .property-sheet .pf-quantities>div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  :root .hub-workspace .app-content .property-sheet .pf-quantities dd { margin: 0; text-align: right; }
+  :root .hub-workspace .app-content :is(.properties,.people-shell,.handover-shell,.mobilizations-shell) :is(.property-card-title,.people-card-heading,.handover-card>.section-heading) { flex-wrap: wrap; }
+  :root .hub-workspace .app-content .properties .section-heading { flex-wrap: wrap; gap: 8px; }
+  :root .hub-workspace .app-content .properties .property-card-title .card-tools { flex-wrap: wrap; }
+  :root .hub-workspace .app-content .property-overview .property-overview-nav>a { flex-wrap: wrap; gap: 6px; }
+  :root .hub-workspace .app-content .property-overview .property-overview-nav>a svg { width: 16px; height: 16px; }
+}
+
+@media screen and (max-width: 420px) {
+  :root .hub-workspace .app-content :is(.people-shell,.mobilizations-shell,.handover-shell) .handover-details,
+  :root .hub-workspace .app-content .property-sheet .property-characteristics { grid-template-columns: minmax(0,1fr); }
+  :root .hub-workspace .app-content .occ-summary .occ-stat>.occ-stat-text { grid-column: 1/-1; }
+  :root .hub-workspace .app-content .occ-stat:has(>.occ-stat-text)>svg { grid-row: 1; }
+  :root .hub-workspace .app-content .occ-stat:has(>.occ-stat-text)>span { grid-column: 1; }
+  :root .hub-workspace .app-content .occ-report-totals>div>strong { grid-column: 1/-1; }
+}
+
+@media screen and (hover: hover) {
+  :root .hub-workspace .app-content :is(.property-grid>article,.occ-property-card,.occ-room-card,.mural-card,.people-card,.mobilization-card):hover,
+  :root .hub-workspace .app-content .property-overview a:hover { border-color: var(--housing-edge); }
+  :root .hub-workspace .app-content .property-overview a:hover { background: var(--housing-tint); }
+  :root .hub-workspace .app-content .properties .property-card-body .property-furniture-link:hover { border-color: var(--panel-blue); }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root .hub-workspace .app-content :is(.property-grid>article,.occ-property-card,.occ-room-card,.mural-card,.people-card,.mobilization-card,.property-overview a) {
+    transition: background-color .18s, border-color .2s, box-shadow .2s;
+  }
+}

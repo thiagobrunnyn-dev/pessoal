@@ -1,3 +1,4 @@
+import {activeNotice} from './operational-visibility';
 // Central do WhatsApp — API. O painel consulta e age por aqui; o n8n usa as mesmas rotas pelo
 // gateway de integrações (/api/integrations/v1/whatsapp) para registrar o que captura no WAHA.
 // O painel nunca chama o WAHA nem o n8n: mensagens a enviar ficam numa fila que o n8n consome.
@@ -7,7 +8,7 @@ import {boundedJson, requireSameOrigin, RequestError} from './http-security';
 import {createRequestNotices} from './request-notices-api';
 import {
   cleanText, dayOf, dayRange, GROUP_ROLES, parseTopics, readAnalysis, readChat, readMessage, readStatus, readSummary, requireDay,
-  requireList, requireObject, requireRevision, requireUuid, WHATSAPP_RETENTION_DAYS, WHATSAPP_SEND_TIMEOUT_MINUTES,
+  requireList, requireObject, requireRevision, requireUuid, URGENCY_LABELS, WHATSAPP_RETENTION_DAYS, WHATSAPP_SEND_TIMEOUT_MINUTES,
   type GroupRole, type IncomingChat, type IncomingMessage, type WhatsappChat, type WhatsappMessage, type WhatsappOutboxItem, type WhatsappRequest,
 } from './whatsapp';
 
@@ -36,6 +37,9 @@ const chatColumns = `c.id,c.chat_jid,c.name,c.participants_count,c.monitored,c.p
 const chatFrom = 'FROM whatsapp_chats c LEFT JOIN properties p ON p.id=c.property_id AND p.owner_id=c.owner_id';
 const requestColumns = 'r.id,r.chat_id,c.name chat_name,r.message_id,r.category,r.urgency,r.summary,r.requester_name,r.status,r.note,r.handled_by_name,r.revision,r.created_at,r.updated_at';
 const requestFrom = 'FROM whatsapp_requests r JOIN whatsapp_chats c ON c.id=r.chat_id AND c.owner_id=r.owner_id';
+const requestPriority = "CASE r.urgency WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END";
+// A reabertura volta a exigir que alguém assuma a solicitação. O autor da última ação continua registrado.
+const unassignedRequest = "(r.status='detected' OR (r.status='accepted' AND NULLIF(trim(r.handled_by_user_id),'') IS NULL))";
 const summaryColumns = 's.id,s.chat_id,c.name chat_name,s.day,s.summary,s.topics_json,s.sentiment,s.message_count,s.participant_count,s.request_count,s.updated_at';
 const summaryFrom = 'FROM whatsapp_summaries s JOIN whatsapp_chats c ON c.id=s.chat_id AND c.owner_id=s.owner_id';
 const changes = (result: D1Result) => Number(result.meta?.changes || 0);
@@ -97,9 +101,9 @@ export function createWhatsappApi(d: WhatsappDependencies) {
       (SELECT count(*) FROM whatsapp_requests WHERE owner_id=? AND status IN ('detected','accepted')) open_requests,
       (SELECT count(*) FROM whatsapp_requests WHERE owner_id=? AND status IN ('detected','accepted') AND urgency='high') urgent_requests,
       (SELECT count(*) FROM whatsapp_outbox WHERE owner_id=? AND status IN ('queued','sending'))
-        + (SELECT count(*) FROM request_notices WHERE owner_id=? AND status IN ('queued','sending')) queued_outbox,
+        + (SELECT count(*) FROM request_notices WHERE owner_id=? AND ${activeNotice('request_notices')} AND status IN ('queued','sending')) queued_outbox,
       (SELECT count(*) FROM whatsapp_outbox WHERE owner_id=? AND status='failed' AND created_at>=?)
-        + (SELECT count(*) FROM request_notices WHERE owner_id=? AND status='failed' AND created_at>=?) failed_outbox,
+        + (SELECT count(*) FROM request_notices WHERE owner_id=? AND ${activeNotice('request_notices')} AND status='failed' AND created_at>=?) failed_outbox,
       (SELECT count(*) FROM whatsapp_messages WHERE owner_id=? AND analyzed_at IS NULL) pending_analysis,
       (SELECT max(received_at) FROM whatsapp_messages WHERE owner_id=? AND direction='in') last_capture_at`,
       // The send totals cover both queues the n8n delivers: panel sends and request notices.
@@ -136,11 +140,37 @@ export function createWhatsappApi(d: WhatsappDependencies) {
   }
   async function requestsView(op: Operator, query: URLSearchParams) {
     const status = query.get('status') || 'open';
-    const where = status === 'open' ? " AND r.status IN ('detected','accepted')" : status === 'all' ? '' : ' AND r.status=?';
-    const requests = await d.all<WhatsappRequest>(`SELECT ${requestColumns} ${requestFrom} WHERE r.owner_id=?${where} ORDER BY CASE r.urgency WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END,r.created_at DESC LIMIT 201`,
-      op.ownerId, ...(where.endsWith('?') ? [readStatus(status)] : []));
+    const urgency = query.get('urgency') || '', responsible = query.get('responsible') || '';
+    if ((urgency && !Object.hasOwn(URGENCY_LABELS, urgency)) || (responsible && responsible !== 'unassigned')) {
+      throw new RequestError('Filtro de solicitações inválido.');
+    }
+    const rawLimit = query.get('limit') || '200';
+    const limit = Number(rawLimit);
+    if (!/^\d{1,3}$/.test(rawLimit) || limit < 1 || limit > 200) throw new RequestError('Limite inválido (1 a 200).');
+    const cursor = query.get('cursor') || '', parts = cursor.split('|');
+    if (cursor && (parts.length !== 3 || !/^[0-2]$/.test(parts[0]) ||
+        !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(parts[1]) ||
+        Number.isNaN(Date.parse(parts[1])))) throw new RequestError('Atualize a consulta.');
+    const statusWhere = status === 'open' ? " AND r.status IN ('detected','accepted')" : status === 'all' ? '' : ' AND r.status=?';
+    const where = 'r.owner_id=?' + statusWhere + (urgency ? ' AND r.urgency=?' : '') +
+      (responsible ? ` AND ${unassignedRequest}` : '');
+    const args = [op.ownerId, ...(statusWhere.endsWith('?') ? [readStatus(status)] : []), ...(urgency ? [urgency] : [])];
+    const cursorWhere = cursor ? ` AND ((${requestPriority})>? OR ((${requestPriority})=? AND (r.created_at<? OR (r.created_at=? AND r.id<?))))` : '';
+    const cursorArgs = cursor ? [Number(parts[0]), Number(parts[0]), parts[1], parts[1], requireUuid(parts[2], 'Atualize a consulta.')] : [];
+    const [requests, counts] = await Promise.all([
+      d.all<WhatsappRequest & {priority: number}>(`SELECT ${requestColumns},(${requestPriority}) priority ${requestFrom}
+        WHERE ${where}${cursorWhere} ORDER BY priority,r.created_at DESC,r.id DESC LIMIT ?`, ...args, ...cursorArgs, limit + 1),
+      d.first<{total: number; urgent: number; unassigned: number}>(`SELECT count(*) total,
+        count(CASE WHEN r.urgency='high' THEN 1 END) urgent,
+        count(CASE WHEN ${unassignedRequest} THEN 1 END) unassigned ${requestFrom} WHERE ${where}`, ...args),
+    ]);
+    const last = requests.length > limit ? requests[limit - 1] : null;
     const cutoff = retentionCutoff(clock());
-    return {requests: requests.slice(0, 200).map(request => expiredRequest(request, cutoff)), limited: requests.length > 200};
+    return {
+      requests: requests.slice(0, limit).map(({priority: _, ...request}) => expiredRequest(request, cutoff)),
+      counts: counts ?? {total: 0, urgent: 0, unassigned: 0},
+      next_cursor: last ? [last.priority, last.created_at, last.id].join('|') : null, limited: !!last,
+    };
   }
   async function outboxView(op: Operator) {
     const items = await d.all<WhatsappOutboxItem>('SELECT o.id,o.chat_id,c.name chat_name,o.body,o.status,o.created_by_name,o.created_at,o.sent_at,o.error,o.purged_at FROM whatsapp_outbox o JOIN whatsapp_chats c ON c.id=o.chat_id AND c.owner_id=o.owner_id WHERE o.owner_id=? ORDER BY o.created_at DESC LIMIT 50', op.ownerId);
@@ -176,8 +206,9 @@ export function createWhatsappApi(d: WhatsappDependencies) {
     try {
       const op = await operator();
       const query = new URL(request.url).searchParams;
-      for (const key of query.keys()) if (!['view', 'id', 'day', 'status', 'before', 'limit'].includes(key) || query.getAll(key).length !== 1) throw new RequestError('Consulta inválida.');
       const view = query.get('view') || 'overview';
+      const allowed = ['view', 'id', 'day', 'status', 'before', 'limit', ...(view === 'requests' ? ['urgency', 'responsible', 'cursor'] : [])];
+      for (const key of query.keys()) if (!allowed.includes(key) || query.getAll(key).length !== 1) throw new RequestError('Consulta inválida.');
       if (!VIEWS.includes(view)) throw new RequestError('Consulta inválida.');
       const body = view === 'overview' ? await overview(op) : view === 'targets' ? await targetsView(op) : view === 'chat' ? await chatView(op, query) : view === 'requests' ? await requestsView(op, query)
         : view === 'outbox' ? await outboxView(op) : view === 'pending_analysis' ? await pendingAnalysis(op, query)

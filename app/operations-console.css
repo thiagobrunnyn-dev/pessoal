@@ -1,0 +1,115 @@
+/* Central do WhatsApp e moldura da Lavanderia no painel. */
+@media screen {
+  :root iframe.lavanderia-frame {
+    display:block; width:100%; min-height:620px; box-sizing:border-box;
+    background:var(--hub-surface); border:1px solid var(--hub-line);
+    border-radius:var(--panel-radius); box-shadow:var(--panel-shadow);
+  }
+  :root section.lavanderia-access {
+    max-width:42rem; margin:clamp(12px,3vw,36px) auto; padding:clamp(18px,3vw,30px);
+    border:1px solid var(--hub-line); border-radius:var(--panel-radius);
+    background:var(--panel-surface); color:var(--hub-ink); box-shadow:var(--panel-shadow);
+  }
+  .lavanderia-access h1 { margin-top:0; font:750 clamp(1.4rem,3vw,2rem)/1.2 Manrope,var(--font-sans); }
+  .lavanderia-access p { color:var(--hub-muted); line-height:1.55; }
+  .lavanderia-access a { color:var(--hub-accent-ink); text-underline-offset:3px; }
+
+  :root .wa-shell .wa-tabs {
+    gap:6px; padding:6px; margin:18px 0;
+    border:1px solid var(--hub-line); border-radius:var(--panel-radius);
+    background:var(--hub-surface); box-shadow:var(--panel-shadow);
+  }
+  :root .hub-workspace.executive-design .wa-shell .wa-tabs .button {
+    min-height:44px; border:1px solid transparent; border-radius:9px;
+    padding:8px 14px; gap:8px; background:transparent;
+    color:var(--hub-muted); box-shadow:none; font-weight:700;
+    white-space:normal; overflow-wrap:anywhere;
+  }
+  :root .hub-workspace.executive-design .wa-shell .wa-tabs .button[aria-current=page] {
+    background:var(--hub-surface-2);
+    border-color:color-mix(in srgb,var(--panel-blue) 36%,var(--hub-line));
+    box-shadow:inset 0 -2px var(--panel-warm);
+    color:var(--hub-ink);
+  }
+  .wa-shell .wa-tabs .wa-count {
+    margin:0; padding:2px 7px; line-height:1.35; color:var(--hub-ink);
+    background:color-mix(in srgb,var(--panel-blue) 17%,var(--hub-surface));
+  }
+  :root .wa-shell .wa-cards { gap:clamp(9px,1vw,15px); }
+  :root .executive-design .wa-shell .wa-cards .panel.wa-card {
+    --wa-tone:var(--panel-blue);
+    display:grid; grid-template-columns:minmax(0,1fr) auto;
+    align-content:start; align-items:center; gap:9px 5px;
+    padding:clamp(14px,1.6vw,22px); margin:0;
+    border-radius:var(--panel-radius); border:1px solid var(--hub-line);
+    background:radial-gradient(90% 100% at 100% 0%,color-mix(in srgb,var(--wa-tone) 10%,transparent),transparent),var(--panel-surface);
+    box-shadow:var(--panel-shadow); color:var(--hub-ink);
+  }
+  :root .executive-design .wa-shell .wa-cards .panel.wa-card:nth-child(2) { --wa-tone:var(--panel-teal); }
+  :root .executive-design .wa-shell .wa-cards .panel.wa-card:nth-child(3) { --wa-tone:var(--panel-warm); }
+  :root .wa-shell .wa-card > svg {
+    grid-area:1/2; color:var(--wa-tone);
+    width:34px; height:34px; padding:7px; box-sizing:border-box;
+    border-radius:10px; background:color-mix(in srgb,var(--wa-tone) 12%,transparent);
+  }
+  :root .wa-shell .wa-card > strong {
+    grid-area:1/1; font:750 clamp(26px,2.5vw,35px)/1.1 Manrope,var(--font-sans);
+    font-variant-numeric:tabular-nums; letter-spacing:-.035em; overflow-wrap:anywhere;
+  }
+  :root .wa-shell .wa-card > span { grid-column:1/-1; color:var(--hub-muted); line-height:1.4; overflow-wrap:anywhere; }
+  :root .wa-shell .wa-item { border-color:var(--hub-line-soft); }
+  :root .wa-shell .wa-item h3 { color:var(--hub-ink); letter-spacing:-.015em; }
+  :root .wa-shell .section-heading { flex-wrap:wrap; gap:10px; }
+  .wa-shell .section-heading > div { min-width:0; flex:1 1 16rem; }
+  .wa-shell .section-heading > span:not(.pill) { display:flex; flex-wrap:wrap; gap:6px; max-width:100%; }
+  :root .wa-shell .wa-text { color:var(--hub-ink); }
+  :root .wa-shell .wa-settings {
+    padding:clamp(12px,1.4vw,20px); border-color:var(--hub-line); border-radius:11px;
+    background:color-mix(in srgb,var(--hub-surface-2) 53%,transparent);
+  }
+  :root .wa-shell .wa-settings legend { color:var(--hub-ink); font-weight:750; max-width:100%; overflow-wrap:anywhere; }
+  :root .wa-shell .wa-details > summary {
+    gap:10px; color:var(--hub-ink); padding:8px 13px;
+    background:var(--hub-surface-2); border-radius:9px;
+  }
+  .wa-shell .wa-details > summary::before {
+    content:""; width:7px; height:7px; flex:none; color:var(--panel-warm);
+    border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(-45deg);
+  }
+  .wa-shell .wa-details[open] > summary::before { transform:rotate(45deg) translateY(-2px); }
+
+  :root .wa-shell .wa-messages {
+    grid-template-columns:minmax(0,1fr); padding:clamp(10px,1.5vw,18px);
+    border:1px solid var(--hub-line-soft); border-radius:var(--panel-radius);
+    background:color-mix(in srgb,var(--hub-bg) 78%,var(--hub-surface));
+    scrollbar-color:var(--hub-line) transparent;
+  }
+  :root .wa-shell .wa-messages .wa-message {
+    justify-self:start; min-width:0; border-radius:4px 14px 14px;
+    border-color:var(--hub-line); background:var(--hub-surface-2);
+  }
+  :root .wa-shell .wa-messages .wa-message.out {
+    justify-self:end; border-radius:14px 4px 14px 14px;
+    border-color:color-mix(in srgb,var(--panel-teal) 35%,var(--hub-line));
+    background:color-mix(in srgb,var(--panel-teal) 12%,var(--hub-surface));
+  }
+  :root .wa-shell .wa-message .muted { color:var(--hub-muted); }
+  :root .wa-shell .wa-send { border-color:var(--hub-line); }
+}
+
+@media screen and (hover:hover) {
+  :root .hub-workspace.executive-design .wa-shell .wa-tabs .button:not([aria-current]):hover {
+    background:var(--hub-surface-2); color:var(--hub-ink);
+  }
+}
+@media screen and (max-width:700px) {
+  :root iframe.lavanderia-frame { border:0; border-radius:0; box-shadow:none; }
+  :root .hub-workspace.executive-design .wa-shell .wa-tabs .button { flex:1 1 40%; padding:8px; }
+  :root .wa-shell .form-actions > .button { max-width:100%; overflow-wrap:anywhere; }
+  :root .wa-shell .wa-card > span { font-size:13px; }
+}
+@media screen and (max-width:430px) {
+  :root .executive-design .wa-shell .wa-cards .panel.wa-card { padding:12px; gap:7px; grid-template-columns:minmax(0,1fr); }
+  :root .wa-shell .wa-card > svg { grid-area:1/1; width:30px; height:30px; }
+  :root .wa-shell .wa-card > strong { grid-area:2/1; }
+}

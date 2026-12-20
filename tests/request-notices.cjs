@@ -90,11 +90,12 @@ async function panel(method, query, body, who = owner) {
   return {status: response.status, data: await response.json()};
 }
 // A manager whose access is limited to one state: runs `task` inside the regional scope.
+const qaSite=require('./fixtures/worksite.cjs').site(sqlite,OWNER);
 async function asRegional(task) {
   const request = new Request(ORIGIN + '/api/whatsapp', {headers: {'oai-authenticated-user-id': regional.userId, 'oai-authenticated-user-email': regional.email}});
   const previous = actor;
   actor = regional;
-  try {return await region.runWithRegionalAccess(request, d1, task);} finally {actor = previous;}
+  try {return await require('./fixtures/worksite.cjs').scoped(sqlite,qaSite.id,region.runWithRegionalAccess,request, d1, task);} finally {actor = previous;}
 }
 const claim = async (token, limit = 10) => (await n8n(token, 'POST', '', {action: 'outbox_claim', limit})).data.messages;
 const rejects = (promise, status, message) => assert.rejects(promise, error => error.status === status && (!message || message.test(error.message)));
@@ -157,7 +158,7 @@ const guestAction = (row, action) => ({id: row.id, revision: get('SELECT revisio
 
 function seedProperty(name, state = 'PA') {
   const id = randomUUID();
-  run('INSERT INTO properties(id,owner_id,name,address,state_code,worksite_id,created_at) VALUES(?,?,?,?,?,?,?)', id, OWNER, name, 'Endereço privado QA', state, null, new Date().toISOString());
+  run('INSERT INTO properties(id,owner_id,name,address,state_code,worksite_id,created_at) VALUES(?,?,?,?,?,?,?)', id, OWNER, name, 'Endereço privado QA', state, state==='PA'?qaSite.id:null, new Date().toISOString());
   return id;
 }
 // Turns on the property's QR channel and returns its public token.

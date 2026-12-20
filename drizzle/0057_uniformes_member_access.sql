@@ -1,0 +1,1 @@
+ALTER TABLE `app_members` ADD `uniformes_enabled` integer DEFAULT 0 NOT NULL;

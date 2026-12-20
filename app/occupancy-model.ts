@@ -40,6 +40,40 @@ export function occupancySlots(room: OccupancyRoom, stays: OccupancyStay[]): num
   return Array.from({length: room.capacity}, (_, index) => index + 1).filter(slot => !occupied.has(slot));
 }
 
+// Resolve the same room again. Never carry another property's draft or pick a replacement.
+export function currentRoomAction(entry:OccupancyEntry, data:OccupancyDetail):OccupancyEntry {
+  if (data.property.archived_at) throw new Error('O imóvel foi arquivado. A hospedagem está disponível apenas para consulta.');
+  if (entry.action==='room_create' && data.rooms.length>=200) throw new Error('O imóvel já atingiu o limite de 200 quartos.');
+  if (!('room' in entry)) return entry;
+  const room=data.rooms.find(r=>r.id===entry.room.id && r.property_id===data.property.id && !r.scope_changed);
+  if (!room) throw new Error('O quarto não está mais ativo nesta obra. Volte à ficha e confira o imóvel.');
+  return {...entry,room};
+}
+
+export function reviewOccupancyDraft(entry:OccupancyEntry,draft:OccupancyDraft,previous:OccupancyDetail,next:OccupancyDetail) {
+  const a=previous.property,b=next.property;
+  if (a.id!==b.id || a.state_code!==b.state_code || a.worksite_id!==b.worksite_id || a.scope_version!==b.scope_version) {
+    throw new Error('A UF ou a obra mudou. Confira o vínculo na ficha antes de iniciar um novo registro.');
+  }
+  const current=currentRoomAction(entry,next);
+  if (entry.action==='room_update' && current.action==='room_update' && entry.room.revision!==current.room.revision) {
+    throw new Error('Outra pessoa alterou o quarto. Feche e reabra a edição para conferir o nome e as vagas atuais.');
+  }
+  const reviewed={...draft,confirmed:false,capacityConfirmed:false};
+  const warnings:string[]=[];
+  if (current.action==='check_in') {
+    if (!next.people.some(p=>p.id===draft.personId)) {
+      reviewed.personId='';
+      warnings.push('O hóspede saiu da lista de cadastros disponíveis. Confira a seleção.');
+    }
+    if (!occupancySlots(current.room,next.stays).includes(Number(draft.slot))) {
+      reviewed.slot='';
+      warnings.push('A vaga selecionada não está mais disponível.');
+    }
+  }
+  return {entry:current,draft:reviewed,notice:warnings.join(' ')};
+}
+
 export function makeOccupancyDraft(entry: OccupancyEntry, today: string): OccupancyDraft {
   const room = entry.action === 'room_update' ? entry.room : null;
   return {name: room?.name ?? '', capacity: room?.capacity == null ? '' : String(room.capacity), capacityConfirmed: false,
@@ -58,6 +92,10 @@ export function occupancyDraftIssue(entry: OccupancyEntry, draft: OccupancyDraft
   if (entry.action === 'room_create' || entry.action === 'room_update') {
     if (!draft.name.trim()) return 'Informe o nome do quarto.';
     if (draft.name.trim().length > 100) return 'Use até 100 caracteres no nome do quarto.';
+    const nameKey=(s:string)=>s.normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('pt-BR');
+    if (data.rooms.some(r=>(entry.action==='room_create'||r.id!==entry.room.id)&&nameKey(r.name)===nameKey(draft.name))) {
+      return 'Este imóvel já tem um quarto com esse nome. Confira o cadastro antes de salvar.';
+    }
     if (draft.capacity.trim() !== '') {
       if (!/^\d+$/.test(draft.capacity.trim()) || Number(draft.capacity) > 200) return 'Informe uma capacidade inteira de 0 a 200 vagas, ou deixe em branco.';
       if (!draft.capacityConfirmed) return 'Confirme a capacidade operacional informada para este quarto.';

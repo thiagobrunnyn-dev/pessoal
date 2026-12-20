@@ -1,17 +1,26 @@
 import type {Metadata} from 'next';
 import {env} from 'cloudflare:workers';
 import {redirect} from 'next/navigation';
-import {chatGPTSignInPath, safeRelativeReturnPath} from '../chatgpt-auth';
+import {chatGPTSignInPath, getChatGPTUser, safeRelativeReturnPath} from '../chatgpt-auth';
+import {getAdministrator} from '../../lib/app-access';
 import PasswordSignInForm from './password-sign-in-form';
+import PasswordRecoveryForm from './password-recovery-form';
+import {recoveryEnabled} from '../../lib/supabase-auth';
 import './login.css';
 
 export const metadata: Metadata = {title: 'Entrar no painel'};
 export const dynamic = 'force-dynamic';
 
-export default async function Page({searchParams}: {searchParams: Promise<{return_to?: string | string[]}>}) {
-  const {return_to: returnTo} = await searchParams;
-  const destination = safeRelativeReturnPath(typeof returnTo === 'string' ? returnTo : '/');
+export default async function Page({searchParams}: {searchParams: Promise<Record<string, string | string[] | undefined>>}) {
+  const {return_to: returnTo, esqueci, redefinir, reautenticar} = await searchParams;
+  const recovery = esqueci === '1' || redefinir === '1';
+  const autoResume = reautenticar !== '1';
+  const destination = safeRelativeReturnPath(redefinir !== '1' && typeof returnTo === 'string' ? returnTo : '/');
+  const returnParam = destination === '/' ? '' : '&return_to=' + encodeURIComponent(destination);
   if (env.MOBILIZA_SUPABASE_AUTH !== '1') redirect(chatGPTSignInPath(destination));
+  if (!recovery && autoResume && (await getChatGPTUser())?.passwordSession) {
+    redirect(await getAdministrator() ? '/' : destination);
+  }
 
   return <main className="mobiliza-login">
     <aside className="ml-story" aria-label="Mobíliza Facilities">
@@ -34,9 +43,13 @@ export default async function Page({searchParams}: {searchParams: Promise<{retur
           <span className="ml-word">MOBÍLIZA<small>FACILITIES</small></span>
         </a>
         <div className="ml-section">SEU ESPAÇO DE GESTÃO</div>
-        <h1 id="access-title">Bem-vindo de volta.</h1>
-        <p className="ml-intro">Entre com o e-mail e a senha da sua conta Mobíliza.</p>
-        <PasswordSignInForm returnTo={destination}/>
+        {recovery ? <PasswordRecoveryForm key={redefinir === '1' ? 'finish' : 'request'}
+          finish={redefinir === '1'} enabled={recoveryEnabled(env)} loginHref={'/entrar?reautenticar=1' + returnParam}/> : <>
+          <h1 id="access-title">Bem-vindo de volta.</h1>
+          <p className="ml-intro">Entre com o e-mail e a senha da sua conta Mobíliza.</p>
+          <PasswordSignInForm returnTo={destination} autoResume={autoResume}/>
+          <a className="ml-back ml-recover" href={'/entrar?esqueci=1' + returnParam}>Esqueci minha senha</a>
+        </>}
         <p className="ml-private">Acesso exclusivo a contas autorizadas.</p>
         <a className="ml-back" href="/">Voltar à página inicial</a>
       </div>

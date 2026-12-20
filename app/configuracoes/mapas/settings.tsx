@@ -110,6 +110,7 @@ export default function GoogleMapsSettings() {
         <h1><MapPin size={26}/> Google Maps</h1>
         <p className="muted">O OpenStreetMap e as coordenadas cadastradas continuam disponíveis. Salvar a chave não carrega nem ativa o Google.</p>
         <p role="status">{status ? status.enabled ? 'Google ativado para carregamento voluntário.' : status.configured ? 'Chave configurada. Google desativado.' : 'Nenhuma chave configurada. Google desativado.' : 'Consultando configuração…'}</p>
+        {status?.enabled && <p className="muted">A autorização do domínio é verificada pelo Google ao carregar o mapa. Para testar, abra o editor na ficha de um imóvel e escolha “Carregar Google Maps”.</p>}
         <button type="button" className="button secondary" onClick={() => {setError(''); void load();}} disabled={busy}>Atualizar estado</button>
       </section>
       <section className="panel">

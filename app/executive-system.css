@@ -47,3 +47,49 @@
  :root .executive-design .hub-service-by-status{grid-template-columns:auto minmax(0,1fr);gap:10px}
  :root .executive-design .hub-service-by-status .hub-service-split{min-width:0;margin-left:0}
 }
+
+/* Shared matte backdrop below the authenticated header. Keep the logo, menus,
+   light preference and printed documents on their existing surfaces. */
+@media screen {
+ :root[data-theme=dark] .hub-workspace.executive-design:is(.app-workspace,.hub-overview-home){
+  --mobiliza-content-base:#192138;
+  --mobiliza-content-start:#251f35;
+  --mobiliza-content-end:#12243a;
+  --mobiliza-content-panel:#1b2a41;
+  --mobiliza-content-inset:#202f47;
+  --mobiliza-content-line:#3b4c68;
+  background:linear-gradient(112deg,var(--mobiliza-content-start),var(--mobiliza-content-base) 55%,var(--mobiliza-content-end));
+ }
+ :root[data-theme=dark] .hub-workspace.executive-design.app-workspace > .app-content,
+ :root[data-theme=dark] .hub-workspace.executive-design.hub-overview-home > .hub-compact-main{
+  --hub-bg:var(--mobiliza-content-base);
+  --hub-surface:var(--mobiliza-content-panel);
+  --hub-surface-2:var(--mobiliza-content-inset);
+  --hub-card:var(--mobiliza-content-panel);
+  --hub-line:var(--mobiliza-content-line);
+  --hub-line-soft:#303e58;
+  --hub-shadow:none;
+ }
+ :root[data-theme=dark] .hub-workspace.executive-design .app-content .operational-pdf-skin{
+  --op-bg:var(--mobiliza-content-base);
+  --op-card:var(--mobiliza-content-panel);
+  --op-inset:var(--mobiliza-content-inset);
+  --op-line:var(--mobiliza-content-line);
+  --op-ink:#edf2fa;
+  --op-muted:#bfcce1;
+  background:transparent;
+ }
+ :root[data-theme=dark] .hub-workspace.executive-design .app-content .property-overview{
+  background:transparent;
+ }
+ :root[data-theme=dark] .hub-workspace.executive-design .app-content .property-return{
+  --rn-card:var(--mobiliza-content-panel);
+  --rn-inset:var(--mobiliza-content-inset);
+  --rn-border:var(--mobiliza-content-line);
+  --rn-muted:#bfcce1;
+  background:var(--mobiliza-content-panel);
+ }
+ :root[data-theme=dark] .hub-workspace.executive-design .app-content .property-return .return-secondary{
+  background:var(--mobiliza-content-inset);
+ }
+}

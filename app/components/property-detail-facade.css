@@ -1,0 +1,5 @@
+.property-detail-facade:empty{display:none}
+.property-detail-facade-panel .property-facade-heading h2{margin:0}
+.property-detail-facade-panel a{display:block;width:min(100%,680px);max-width:100%;border-radius:10px}
+.property-detail-facade-panel a>img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain;border-radius:10px}
+.property-detail-facade-panel .property-facade-heading~p{margin:.65rem 0 0}

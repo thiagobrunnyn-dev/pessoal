@@ -1,8 +1,19 @@
 import {env} from 'cloudflare:workers';
-import {safeRelativeReturnPath} from '../../chatgpt-auth';
+import {getChatGPTUser, safeRelativeReturnPath} from '../../chatgpt-auth';
+import {getAdministrator} from '../../../lib/app-access';
 import {boundedJson, RequestError, requireSameOrigin} from '../../../lib/http-security';
 import {noCache} from '../../../lib/maintenance';
 import {PasswordChangeRequired, signInWithPassword} from '../../../lib/supabase-auth';
+
+// An external link can omit the Strict cookie on the first navigation. Only
+// report the worker-verified password session on the subsequent local request.
+export async function GET() {
+  const active = env.MOBILIZA_SUPABASE_AUTH === '1' && (await getChatGPTUser())?.passwordSession === true;
+  if (active && await getAdministrator()) {
+    return Response.json({active, return_to: '/'}, {headers: noCache});
+  }
+  return Response.json({active}, {headers: noCache});
+}
 
 export async function POST(request: Request) {
   try {
@@ -16,8 +27,8 @@ export async function POST(request: Request) {
     }
     const returnTo = safeRelativeReturnPath(typeof body.return_to === 'string' ? body.return_to : '/');
     const newPassword = typeof body.new_password === 'string' ? body.new_password : undefined;
-    const cookie = await signInWithPassword(request, env, email, password, newPassword);
-    return Response.json({ok: true, return_to: returnTo}, {headers: {...noCache, 'Set-Cookie': cookie}});
+    const {cookie, useDashboard} = await signInWithPassword(request, env, email, password, newPassword);
+    return Response.json({ok: true, return_to: useDashboard ? '/' : returnTo}, {headers: {...noCache, 'Set-Cookie': cookie}});
   } catch (error) {
     return Response.json({
       error: error instanceof RequestError ? error.message : 'Não foi possível entrar. Tente novamente.',

@@ -182,6 +182,67 @@ await test('inspection gateway atomically rejects property changes while origina
   assert.equal(pdfObjects.size,before);
  }
 });
+await test('catalog forms keep one request key per opening', () => {
+ const control=fs.readFileSync(path.join(root,'app/control.tsx'),'utf8');
+ const cleaning=fs.readFileSync(path.join(root,'app/cleaning.tsx'),'utf8');
+ assert.ok(control.includes("if(modal==='equipment')form.set('request_id',requestId.current)"));
+ assert.match(control,/const open=.*requestId\.current=crypto\.randomUUID\(\)/);
+ assert.ok(cleaning.includes("else locationRequestId.current=crypto.randomUUID();setNewLocation(!newLocation)"));
+ assert.ok(cleaning.includes("if(!isProperty)form.set('request_id',locationRequestId.current)"));
+});
+for (const [route,action,table] of [['cleaning','location','cleaning_locations'],['control','equipment','equipment']]) {
+ await test(action+' creation deduplicates concurrent submissions, preserves distinct forms and rejects altered data', async()=>{
+  actor=null;
+  const property=pdfSeed(), requestId=randomUUID(), initialFiles=pdfObjects.size;
+  const count=()=>get('SELECT count(*) n FROM '+table+' WHERE property_id=?',property).n;
+  const form=(request=requestId,name='Catalog entry',photo=true)=>{
+   const data=new FormData();
+   data.set('action',action);data.set('property_id',property);data.set('name',name);
+   if(request!==null)data.set('request_id',request);
+   if(action==='equipment'){
+    data.set('location','Room');
+    const bytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
+    if(photo)data.set('identification_photo',new File([bytes],'pixel.png',{type:'image/png'}));
+   }
+   return data;
+  };
+  const submit=(payload,credential=write.token)=>call(credential,route,'POST',payload);
+  assert.equal((await submit(form(),read.token)).status,403);
+  assert.equal((await submit(form('broken'))).status,400);
+  const malformed=form();malformed.append('request_id',requestId);
+  assert.equal((await submit(malformed)).status,400);
+  assert.equal(count(),0);
+  // Interrupt the outer request after validation and upload, before its transaction.
+  let first;
+  beforeBatch=async()=>{first=await submit(form());};
+  const repeated=await submit(form());
+  assert.equal(first.status,200);
+  const saved=await first.json();
+  assert.ok(saved.id);
+  assert.equal(repeated.status,200);
+  assert.deepEqual(await repeated.json(),{id:saved.id,alreadySaved:true});
+  assert.deepEqual(await (await submit(form())).json(),{id:saved.id,alreadySaved:true});
+  assert.equal((await submit(form(requestId,'Other'))).status,409);
+  assert.equal(count(),1);
+  if(action==='equipment'){
+   assert.equal((await submit(form(requestId,'Catalog entry',false))).status,409);
+   assert.equal(get('SELECT count(*) n FROM maintenance_schedule WHERE equipment_id=?',saved.id).n,1);
+   const photo=get('SELECT identification_photo_key k FROM equipment WHERE id=?',saved.id);
+   assert.ok(pdfObjects.has(photo.k));
+   assert.equal(pdfObjects.size,initialFiles+1);
+  }
+  const other=await key('write');actor=null;
+  assert.equal((await submit(form(),other.token)).status,409);
+  assert.equal(count(),1);
+  assert.equal((await submit(form(randomUUID()))).status,200);
+  assert.equal((await submit(form(null))).status,200);
+  assert.equal(count(),3);
+  beforeBatch=()=>run('UPDATE properties SET revision=revision+1 WHERE id=?',property);
+  assert.equal((await submit(form(randomUUID()))).status,409);
+  assert.equal(count(),3);
+  assert.equal(pdfObjects.size,initialFiles+(action==='equipment'?3:0));
+ });
+}
 await test('OpenAPI, routing and inactive n8n workflow are consistent and secret-free',async()=>{const spec=docs.integrationOpenApi('https://qa.example');for(const e of docs.integrationCatalog){assert.ok(handlers.integrationHandlers[e.path]);for(const method of e.methods){assert.ok(spec.paths['/'+e.path][method.toLowerCase()]);assert.equal(typeof handlers.integrationHandlers[e.path][method==='DELETE'?'POST':method],'function');}assert.ok(gateway.matchIntegrationPath(e.path.replace('{id}',randomUUID())));}assert.ok(!JSON.stringify(spec).includes(write.token));const r=await call(read.token,'openapi');assert.equal(r.status,200);assert.equal((await r.json()).openapi,'3.0.3');const flow=docs.n8nStarter('https://qa.example');assert.equal(flow.active,false);assert.equal(flow.nodes[1].parameters.method,'GET');assert.equal(flow.nodes[1].credentials,undefined);});
 console.log(JSON.stringify({passed:report.filter(x=>x[1]).length,total:report.length}));sqlite.close();if(report.some(x=>!x[1]))process.exitCode=1;
 })();

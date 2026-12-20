@@ -1,0 +1,33 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const {harness}=require('./request-hooks-harness.cjs');
+
+test('Vistorias mantém arquivo e versão após perda de resposta e só repete o PDF pendente',async()=>{
+ const propertyId=crypto.randomUUID();
+ const data={property:{id:propertyId,revision:3,scope_version:1},imports:[]};
+ const h=harness('app/components/property-pdf-imports.tsx',{propertyId},'PdfList');
+ h.resolve(0,data);await h.settle();
+ const choose=files=>h.find(n=>n.type==='input'&&n.props.type==='file')[0].props.onChange({target:{files}});
+ const files=['a','b'].map(n=>new File(['%PDF-'+n],n+'.pdf',{type:'application/pdf'}));
+ choose(files);h.flush();
+ h.resolve(1,{id:crypto.randomUUID()});await h.settle();
+ h.reject(2,new TypeError('Load failed'));await h.settle();
+ h.resolve(3,{property:{...data.property,revision:4},imports:[]});await h.settle();
+ assert.match(h.words,/a.pdf: Sincronizado/);
+ assert.match(h.words,/b.pdf: Pendente de confirmação/);
+ const retry=h.button('Tentar novamente os não concluídos');
+ retry.props.onClick();retry.props.onClick();h.flush();
+ assert.equal(h.requests.length,5);
+ const a=h.requests[2].init.body,b=h.requests[4].init.body;
+ for(const field of ['request_id','property_id','scope_version','property_revision'])assert.equal(a.get(field),b.get(field));
+ assert.equal(b.get('property_revision'),'3');
+ assert.equal(await b.get('file').text(),'%PDF-b');
+ h.resolve(4,{id:crypto.randomUUID(),alreadySaved:true});await h.settle();
+ h.resolve(5,data);await h.settle();
+ assert.match(h.words,/Já anexado, sem duplicar/);
+ assert.equal(h.button('Tentar novamente os não concluídos'),undefined);
+ choose([files[0]]);h.flush();h.resolve(6,{error:'O arquivo não é um PDF válido.'},400);await h.settle();
+ h.resolve(7,data);await h.settle();
+ assert.match(h.words,/Erro no envio. O arquivo não é um PDF válido/);
+ h.unmount();
+});

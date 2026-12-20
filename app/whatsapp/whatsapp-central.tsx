@@ -1,6 +1,8 @@
 'use client';
 /* eslint-disable @next/next/no-html-link-for-pages -- Native navigation is required by the deployed Worker router. */
 /* eslint-disable @next/next/no-img-element -- The shared fixed-size local logo follows the existing app header. */
+import {dailySeries} from '../components/metric-series';
+import MetricChart from '../components/metric-chart';
 
 import {useCallback, useEffect, useRef, useState, type FormEvent} from 'react';
 import {ArrowLeft, ClipboardList, MessageCircle, RefreshCw, Send, Users, X} from 'lucide-react';
@@ -15,7 +17,7 @@ import './whatsapp.dark.css';
 type Totals = {monitored_chats: number; messages_today: number; open_requests: number; urgent_requests: number; queued_outbox: number; failed_outbox: number; pending_analysis: number; last_capture_at: string | null};
 type Overview = {chats: WhatsappChat[]; chats_limited: boolean; totals: Totals; summaries: WhatsappSummary[]; properties: {id: string; name: string}[]; can_manage: boolean; retention_days: number; today: string};
 type ChatData = {chat: WhatsappChat; messages: WhatsappMessage[]; has_more: boolean; requests: WhatsappRequest[]; summaries: WhatsappSummary[]; can_manage: boolean};
-type RequestsData = {requests: WhatsappRequest[]; limited: boolean};
+type RequestsData = {requests: WhatsappRequest[]; counts: {total: number; urgent: number; unassigned: number}; next_cursor: string | null};
 type OutboxData = {items: WhatsappOutboxItem[]; notices: RequestNoticeItem[]};
 type Tab = 'overview' | 'chats' | 'requests' | 'outbox';
 // The two roles an administrator gives to a group, with the texts of their controls.
@@ -128,6 +130,7 @@ export default function WhatsappCentral({displayName, accessTitle}: {displayName
 
 function OverviewPanel({data, onOpenChat, onTab}: {data: Overview; onOpenChat: (id: string) => void; onTab: (tab: Tab) => void}) {
   const {totals} = data;
+  const lastMessages=data.chats_limited?undefined:dailySeries(data.chats,chat=>chat.last_message_at,data.today);
   const capture = totals.last_capture_at ? 'Última mensagem recebida em ' + dateTime(totals.last_capture_at) + '.' : 'Nenhuma mensagem recebida ainda. Confira se os fluxos do n8n estão ativos e se há grupos acompanhados.';
   return <>
     <section className="wa-cards" aria-label="Indicadores">
@@ -136,6 +139,16 @@ function OverviewPanel({data, onOpenChat, onTab}: {data: Overview; onOpenChat: (
       <article className="panel wa-card"><ClipboardList size={22}/><strong>{totals.open_requests}</strong><span>{totals.open_requests === 1 ? 'solicitação aberta' : 'solicitações abertas'}{totals.urgent_requests ? ' · ' + count(totals.urgent_requests, 'urgente', 'urgentes') : ''}</span></article>
       <article className="panel wa-card"><Send size={22}/><strong>{totals.queued_outbox}</strong><span>{totals.queued_outbox === 1 ? 'envio na fila' : 'envios na fila'}{totals.failed_outbox ? ' · ' + count(totals.failed_outbox, 'falha', 'falhas') + ' em 24 h' : ''}</span></article>
     </section>
+    {(totals.open_requests>0 || data.chats.length>0) && <div className="op-chart-grid">
+      {totals.open_requests>0 && <MetricChart title="Fila de solicitações" caption="Solicitações em aberto por prioridade" totalLabel="Abertas" variant="ring" parts={[
+        {label:'Urgentes', value:totals.urgent_requests, tone:'red'},
+        {label:'Demais prioridades', value:totals.open_requests-totals.urgent_requests, tone:'blue'},
+      ]}/>}
+      {data.chats.length>0 && <MetricChart title="Acompanhamento de grupos" today={data.today} seriesLabel={lastMessages?'Última mensagem por grupo':undefined} caption={data.chats_limited?'Primeiros 300 grupos sincronizados':'Grupos sincronizados com a Central'} totalLabel="Grupos" variant="bars" parts={[
+        {label:'Acompanhados', value:data.chats.filter(chat=>chat.monitored).length, series:lastMessages?.(chat=>!!chat.monitored), tone:'teal'},
+        {label:'Sem acompanhamento', value:data.chats.filter(chat=>!chat.monitored).length, series:lastMessages?.(chat=>!chat.monitored), tone:'slate'},
+      ]}/>}
+    </div>}
     <p className="clean-access-note">{capture}{totals.pending_analysis ? ' ' + count(totals.pending_analysis, 'mensagem aguarda', 'mensagens aguardam') + ' análise.' : ''} O texto das mensagens é apagado após {data.retention_days} dias.</p>
     {totals.monitored_chats === 0 && <section className="panel"><div className="empty"><h3>Nenhum grupo acompanhado</h3><p>Depois que o n8n sincronizar os grupos do WAHA, um administrador escolhe na aba Grupos quais serão registrados.</p><button type="button" className="button secondary" onClick={() => onTab('chats')}>Ver grupos</button></div></section>}
     <section className="panel">
@@ -159,10 +172,17 @@ function ChatsPanel({data, onOpenChat}: {data: Overview; onOpenChat: (id: string
   const [search, setSearch] = useState('');
   const term = search.trim().toLowerCase();
   const chats = data.chats.filter(chat => !term || chat.name.toLowerCase().includes(term) || (chat.property_name || '').toLowerCase().includes(term));
+  const lastMessages=data.chats_limited?undefined:dailySeries(chats,chat=>chat.last_message_at,data.today);
   return <section className="panel">
     <div className="section-heading"><h2>Grupos</h2></div>
     <label className="field"><span>Buscar grupo ou imóvel</span><input type="search" maxLength={100} value={search} onChange={event => setSearch(event.target.value)}/></label>
     {data.chats_limited && <p className="clean-access-note">Exibindo os 300 primeiros grupos.</p>}
+    {chats.length>0 && <div className="op-chart-grid">
+      <MetricChart title="Vínculo com imóveis" today={data.today} seriesLabel={lastMessages?'Última mensagem por grupo':undefined} caption={data.chats_limited?'Filtro nos primeiros 300 grupos':'Grupos do filtro atual'} totalLabel="Grupos" variant="ring" parts={[
+        {label:'Com imóvel', value:chats.filter(chat=>chat.property_id).length, series:lastMessages?.(chat=>!!chat.property_id), tone:'teal'},
+        {label:'Sem imóvel', value:chats.filter(chat=>!chat.property_id).length, series:lastMessages?.(chat=>!chat.property_id), tone:'blue'},
+      ]}/>
+    </div>}
     {!data.chats.length ? <div className="empty"><h3>Nenhum grupo sincronizado</h3><p>Ative o fluxo “Central WhatsApp · Sincronizar grupos” no n8n para listar os grupos da conta.</p></div>
       : !chats.length ? <p className="muted">Nenhum grupo neste filtro.</p>
         : chats.map(chat => <article key={chat.id} className="wa-item">
@@ -311,17 +331,61 @@ function RequestCard({request, onDone, onOpenChat}: {request: WhatsappRequest; o
 
 function RequestsPanel({onDone, onOpenChat}: {onDone: (message: string) => void; onOpenChat: (id: string) => void}) {
   const [status, setStatus] = useState('open');
-  const {data, error, loading, reload} = useQuery<RequestsData>({view: 'requests', status});
-  return <section className="panel" aria-busy={loading}>
+  const [urgency, setUrgency] = useState('');
+  const [responsible, setResponsible] = useState('');
+  const [cursors, setCursors] = useState<string[]>([]);
+  const cursor = cursors.at(-1);
+  const params = {view: 'requests', status, urgency, responsible, limit: '50', ...(cursor ? {cursor} : {})};
+  return <section className="panel">
     <div className="section-heading"><h2>Solicitações detectadas</h2></div>
-    <label className="field"><span>Situação</span><select value={status} onChange={event => setStatus(event.target.value)}><option value="open">Abertas</option><option value="done">Concluídas</option><option value="dismissed">Descartadas</option><option value="all">Todas</option></select></label>
+    <div className="form-actions">
+      <label className="field"><span>Situação</span><select value={status} onChange={event => {setStatus(event.target.value); setCursors([]);}}><option value="open">Abertas</option><option value="done">Concluídas</option><option value="dismissed">Descartadas</option><option value="all">Todas</option></select></label>
+      <label className="field"><span>Urgência</span><select value={urgency} onChange={event => {setUrgency(event.target.value); setCursors([]);}}><option value="">Todas</option><option value="high">Urgentes</option><option value="normal">Normal</option><option value="low">Baixa</option></select></label>
+      <label className="field"><span>Responsável</span><select value={responsible} onChange={event => {setResponsible(event.target.value); setCursors([]);}}><option value="">Todos</option><option value="unassigned">Sem responsável</option></select></label>
+    </div>
     <p className="muted">A análise do n8n marca as mensagens que parecem pedidos. Confira antes de assumir: a detecção é automática e pode errar.</p>
+    <RequestsPage key={JSON.stringify(params)} params={params} page={cursors.length + 1} onOpenChat={onOpenChat}
+      onPrevious={() => setCursors(current => current.slice(0, -1))}
+      onNext={next => setCursors(current => [...current, next])}
+      onDone={message => {onDone(message); setCursors([]);}}/>
+  </section>;
+}
+
+function RequestsPage({params, page, onPrevious, onNext, onOpenChat, onDone}: {
+  params: Record<string, string>; page: number; onPrevious: () => void; onNext: (cursor: string) => void;
+  onOpenChat: (id: string) => void; onDone: (message: string) => void;
+}) {
+  const {data, error, loading, reload} = useQuery<RequestsData>(params);
+  const next = data?.next_cursor;
+  // The totals are global to this filter; a single page must not stand in for its history.
+  const requests = page===1 && !next && data?.counts && data.requests.length===data.counts.total
+    && data.requests.filter(r=>r.urgency==='high').length===data.counts.urgent
+    ? dailySeries(data.requests,r=>r.created_at) : undefined;
+  return <div aria-busy={loading}>
     {error && <p className="error" role="alert">{error}</p>}
+    {data?.counts && <p className="muted" role="status">
+      {count(data.counts.total, 'solicitação no filtro', 'solicitações no filtro')} · {count(data.counts.urgent, 'urgente', 'urgentes')} · {data.counts.unassigned} sem responsável
+    </p>}
+    {!loading && !error && data?.counts && data.counts.total>0 && <div className="op-chart-grid">
+      <MetricChart title="Prioridade das solicitações" seriesLabel={requests?'Detecções':undefined} caption="Todas as páginas deste filtro" totalLabel="Pedidos" variant="ring" parts={[
+        {label:'Urgentes', value:data.counts.urgent, series:requests?.(r=>r.urgency==='high'), tone:'red'},
+        {label:'Demais prioridades', value:data.counts.total-data.counts.urgent, series:requests?.(r=>r.urgency!=='high'), tone:'blue'},
+      ]}/>
+      <MetricChart title="Distribuição da fila" caption="Todas as páginas deste filtro" totalLabel="Pedidos" variant="bars" parts={[
+        {label:'Aguardando responsável', value:data.counts.unassigned, tone:'orange'},
+        {label:'Demais solicitações', value:data.counts.total-data.counts.unassigned, tone:'teal'},
+      ]}/>
+    </div>}
     {!data ? <p role="status">{loading ? 'Carregando solicitações…' : 'Lista indisponível.'}</p>
       : !data.requests.length ? <div className="empty"><h3>Nenhuma solicitação neste filtro</h3></div>
         : data.requests.map(request => <RequestCard key={request.id + ':' + request.revision} request={request} onOpenChat={onOpenChat} onDone={message => {onDone(message); reload();}}/>)}
-    {data?.limited && <p className="clean-access-note">Exibindo as 200 primeiras solicitações.</p>}
-  </section>;
+    {(page > 1 || next) && <div className="form-actions" role="group" aria-label="Páginas das solicitações">
+      <button type="button" className="button secondary" disabled={page === 1 || loading} onClick={onPrevious}>Anterior</button>
+      <span>Página {page}</span>
+      <button type="button" className="button secondary" disabled={!next || loading} onClick={() => {if (next) onNext(next);}}>Próxima</button>
+    </div>}
+    {error && <button type="button" className="button secondary" disabled={loading} onClick={reload}>Tentar novamente</button>}
+  </div>;
 }
 
 function OutboxPanel({onDone}: {onDone: (message: string) => void}) {

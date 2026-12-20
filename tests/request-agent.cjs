@@ -20,6 +20,7 @@ const anotherSender = '12025550101@c.us';
 const privacyVersion = 'whatsapp-agent-v1';
 const sqlite = new DatabaseSync(':memory:');
 let failNextNotice = false;
+let browserActor = null;
 
 class Statement {
   constructor(sql, args = []) {this.sql = sql; this.args = args;}
@@ -70,7 +71,7 @@ function load(file) {
   const resolveImport = id => {
     if (id === 'cloudflare:workers') return {env};
     if (id === 'next/navigation') return {};
-    if (id.endsWith('app/chatgpt-auth')) return {getChatGPTUser: async () => null};
+    if (id.endsWith('app/chatgpt-auth')) return {getChatGPTUser: async () => browserActor};
     if (id.startsWith('.')) {
       const target = path.resolve(path.dirname(resolved), id);
       return load(path.extname(target) ? target : target + '.ts');
@@ -326,4 +327,118 @@ test('Paraguayan direct receipts retain five masked bullets without widening pub
   assert.equal(model.normalizeWhatsapp('(91) 98888-7777'), '5591988887777');
   assert.equal(model.normalizeWhatsapp('+1 202 555 0100'), null);
   assert.equal(model.normalizeWhatsapp('595961234567'), null);
+});
+
+function profileForm(input) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries({
+    action: 'create', directory: 'guest', display_name: 'Hóspede sintético QA', state_code: 'PA',
+    request_id: randomUUID(), confirmed: 'yes', ...input,
+  })) form.set(key, String(value));
+  return form;
+}
+
+test('guest WhatsApp stays private and a changed number requires fresh confirmation', async () => {
+  const people = load('lib/person-profiles.ts');
+  const {normalizeGuestWhatsapp} = load('lib/guest-whatsapp.ts');
+  assert.equal(normalizeGuestWhatsapp('+595 (961) 234-567'), '+595961234567');
+  for (const invalid of ['595961234567', '+0123456789', '+123456789', '+1234567890123456', '+12025550100@lid', '+1202\n5550100']) {
+    assert.equal(normalizeGuestWhatsapp(invalid), null);
+  }
+  const creation = await people.savePersonProfile(ownerOperator, profileForm({
+    guest_whatsapp: '+1 (202) 555-0103', guest_whatsapp_verified: 'yes',
+  }), {guestCreate: true});
+  const prior = await people.personPrivateDetails(ownerOperator, creation.id);
+  assert.equal(prior.guest_whatsapp, '+12025550103');
+  assert.equal(prior.guest_whatsapp_verified, true);
+  const directory = JSON.stringify(await people.personDirectory(ownerOperator, true));
+  assert.ok(!directory.includes('guest_whatsapp') && !directory.includes(prior.guest_whatsapp));
+  const audit = sqlite.prepare('SELECT before_snapshot,after_snapshot FROM person_profile_events WHERE profile_id=?').get(creation.id);
+  assert.ok(!JSON.stringify(audit).includes(prior.guest_whatsapp));
+  const edit = (revision, fields) => profileForm({
+    action: 'update', id: creation.id, expected_revision: revision, ...fields,
+  });
+  await assert.rejects(people.savePersonProfile(ownerOperator, edit(creation.revision, {guest_whatsapp_verified: 'yes'})));
+  const edited = await people.savePersonProfile(ownerOperator, edit(creation.revision, {guest_whatsapp: '+1 202 555 0104'}));
+  const changed = await people.personPrivateDetails(ownerOperator, creation.id);
+  assert.equal(changed.guest_whatsapp, '+12025550104');
+  assert.equal(changed.guest_whatsapp_verified, false);
+  await people.savePersonProfile(ownerOperator, edit(edited.revision, {guest_whatsapp: ''}));
+  assert.equal((await people.personPrivateDetails(ownerOperator, creation.id)).guest_whatsapp, null);
+  await assert.rejects(people.savePersonProfile(ownerOperator, profileForm({
+    directory: 'collaborator', guest_whatsapp: '+12025550104',
+  })));
+});
+
+test('staff triage suggests only a unique verified WhatsApp and current scoped stay', async () => {
+  const {guestWhatsappSuggestion} = load('lib/guest-whatsapp-suggestion.ts');
+  const people = load('lib/person-profiles.ts');
+  const request = await call({...create(), sender: sender.replace('@c.us', '@s.whatsapp.net')});
+  assert.equal(request.status, 201);
+  const {id} = sqlite.prepare('SELECT id FROM request_intakes WHERE protocol=?').get(request.data.protocol);
+  const ownerId = ownerOperator.ownerId;
+  const guest = await people.savePersonProfile(ownerOperator, profileForm({
+    display_name: 'Hóspede com estadia QA', guest_whatsapp: '+12025550100', guest_whatsapp_verified: 'yes',
+  }), {guestCreate: true});
+  const property = randomUUID(), room = randomUUID(), stay = randomUUID(), stamp = '2026-01-01T12:00:00Z';
+  sqlite.prepare(`INSERT INTO properties(id,owner_id,name,address,state_code,created_at)
+    VALUES(?,?,'Imóvel QA','Endereço QA','PA',?)`).run(property, ownerId, stamp);
+  sqlite.prepare(`INSERT INTO occupancy_rooms(id,owner_id,property_id,state_code,scope_version,name,name_key,
+    capacity,capacity_confirmed,last_event_id,request_id,request_fingerprint,actor_user_id,actor_name,created_at,updated_at)
+    VALUES(?,?,?,'PA',0,'Quarto QA','quarto qa',1,1,? ,?,'qa',?,'QA',?,?)`)
+    .run(room, ownerId, property, randomUUID(), randomUUID(), ownerId, stamp, stamp);
+  sqlite.prepare(`INSERT INTO occupancy_stays(id,owner_id,property_id,room_id,state_code,scope_version,room_name,slot_number,
+    person_profile_id,person_name,entry_on,last_event_id,request_id,request_fingerprint,actor_user_id,actor_name,created_at,updated_at)
+    VALUES(?,?,?,?,'PA',0,'Quarto QA',1,?,'Hóspede com estadia QA','2026-01-01',?,?,'qa',?,'QA',?,?)`)
+    .run(stay, ownerId, property, room, guest.id, randomUUID(), randomUUID(), ownerId, stamp, stamp);
+  const options = {ownerId, id, identityKey, session, now: new Date('2026-12-07T12:00:00Z')};
+  const expected = {guest_name: 'Hóspede com estadia QA', property_id: property, property_name: 'Imóvel QA'};
+  assert.deepEqual(await guestWhatsappSuggestion(d1, options), expected);
+  for (const overrides of [{identityKey: undefined}, {identityKey: 'c'.repeat(64)}, {session: 'stale'}, {ownerId: 'unrelated'}, {id: randomUUID()}]) {
+    assert.equal(await guestWhatsappSuggestion(d1, {...options, ...overrides}), null);
+  }
+  async function decline(sql, ...args) {
+    sqlite.exec('SAVEPOINT unsafe_suggestion');
+    try {
+      sqlite.prepare(sql).run(...args);
+      assert.equal(await guestWhatsappSuggestion(d1, options), null);
+    } finally {
+      sqlite.exec('ROLLBACK TO unsafe_suggestion; RELEASE unsafe_suggestion');
+    }
+  }
+  await decline('UPDATE person_profiles SET guest_whatsapp_verified=0 WHERE id=?', guest.id);
+  await decline("UPDATE occupancy_stays SET exit_on='2026-02-01',revision=2,last_event_id=?,request_id=? WHERE id=?",
+    randomUUID(), randomUUID(), stay);
+  assert.equal(await guestWhatsappSuggestion(d1, {...options, now: new Date('2025-12-31T12:00:00Z')}), null);
+  await decline('INSERT INTO occupancy_property_scopes(property_id,version) VALUES(?,1)', property);
+  const duplicate = await people.savePersonProfile(ownerOperator, profileForm({
+    display_name: 'Outro hóspede QA', guest_whatsapp: '+12025550100', guest_whatsapp_verified: 'yes',
+  }), {guestCreate: true});
+  assert.equal(await guestWhatsappSuggestion(d1, options), null);
+  sqlite.prepare("UPDATE person_profiles SET status='archived' WHERE id=?").run(duplicate.id);
+  const endpoint = load('app/api/request-intake-guest-suggestion/route.ts');
+  const url = new Request(origin + '/api/request-intake-guest-suggestion?id=' + id);
+  assert.equal((await endpoint.GET(url)).status, 401);
+  browserActor = ownerOperator.actor;
+  try {
+    const response = await endpoint.GET(url);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    assert.deepEqual(await response.json(), {suggestion: expected});
+  } finally {
+    browserActor = null;
+  }
+  const status = await call(lookup(request.data.protocol));
+  for (const privateValue of [guest.id, property, expected.guest_name, '+12025550100']) {
+    assert.ok(!JSON.stringify(status.data).includes(privateValue));
+  }
+  const row = sqlite.prepare('SELECT revision,property_id,assigned_at FROM request_intakes WHERE id=?').get(id);
+  assert.equal(row.property_id, null);
+  assert.equal(row.assigned_at, null);
+  await triageIntake(ownerOperator, {
+    id, revision: row.revision, action: 'assign', confirmed: true, request_id: randomUUID(),
+    note: 'Vínculo confirmado pela gestão QA', property_id: property, state_code: 'PA',
+    client_id: '', cost_center_id: '', responsible_user_id: '',
+  });
+  assert.equal(await guestWhatsappSuggestion(d1, options), null);
 });

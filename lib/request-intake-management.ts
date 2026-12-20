@@ -1,3 +1,4 @@
+import {activeIntake} from './operational-visibility';
 import {resolveOperationFilters} from './operation-filters';
 import {hubRequestPredicate,requestDeadlineSql,requestNeededOnSql,operationToday} from './hub-requests';
 import {all,first,db,bucket} from './maintenance';
@@ -31,25 +32,46 @@ async function responsibleOptions(op:Operator){
  return [{id:op.ownerId,name:'Proprietário de exemplo · administrador',revision:0,regional:false},...members];
 }
 function safe(r:any){return {id:r.id,kind:r.kind,protocol:r.protocol,received_at:r.received_at,status:r.status,revision:r.revision,property_id:r.property_id,client_id:r.client_id,cost_center_id:r.cost_center_id,state_code:r.state_code,assigned_at:r.assigned_at,responsible_name:r.responsible_name,responsible_user_id:r.responsible_user_id,linked_order_id:r.linked_order_id,values:maskNoticeContact(JSON.parse(r.values_json))};}
+// SQLite's lower() only folds ASCII. Bound GLOB character classes also match Portuguese
+// accents/case, without treating user input as a wildcard or requiring a database extension.
+const searchLetters:Record<string,string>={a:'aAáÁàÀâÂãÃäÄåÅ',e:'eEéÉèÈêÊëË',i:'iIíÍìÌîÎïÏ',o:'oOóÓòÒôÔõÕöÖ',u:'uUúÚùÙûÛüÜ',c:'cCçÇ',n:'nNñÑ',y:'yYýÝÿŸ'};
+const searchMarks=['\u0300','\u0301','\u0302','\u0303','\u0308','\u030a','\u0327'];
+const searchValues="CASE WHEN json_valid(r.values_json) THEN r.values_json ELSE '{}' END";
+const searchFields=[`json_extract(${searchValues},'$.name')`,'r.protocol',`json_extract(${searchValues},'$.location')`,`json_extract(${searchValues},'$.address')`,'r.responsible_name'];
+// A field separator prevents a phrase from matching the end of one field and start of another.
+const searchText=searchMarks.reduce((sql,mark)=>`replace(${sql},'${mark}','')`,searchFields.map(field=>`coalesce(${field},'')`).join('||char(31)||'));
+function intakeSearch(query:URLSearchParams){
+ const raw=query.get('search')||'',value=raw.trim();
+ if(query.getAll('search').length>1||value.length>160||/[\u0000-\u001f\u007f]/.test(value))throw new RequestError('Use uma busca de até 160 caracteres.');
+ if(!value)return '';
+ const literal=[...value].filter(char=>!searchMarks.includes(char)).map(char=>{
+  const base=Object.keys(searchLetters).find(key=>searchLetters[key].includes(char))||char.toLowerCase();if(searchLetters[base])return '['+searchLetters[base]+']';
+  if(/^[a-z]$/.test(base))return '['+base+base.toUpperCase()+']';
+  return char==='['?'[[]':char===']'?'[]]':char==='*'?'[*]':char==='?'?'[?]':char;
+ }).join('');
+ return literal?'*'+literal+'*':'';
+}
 export async function intakeList(op:Operator,q:URLSearchParams){
- await serviceReadGuard(op);const kind=q.get('kind')||'',status=q.get('status')||'',mine=q.get('mine')==='1';
+ await serviceReadGuard(op);const kind=q.get('kind')||'',status=q.get('status')||'',mine=q.get('mine')==='1',search=intakeSearch(q);
+ const responsibility=q.get('unassigned'),unassigned=responsibility==='1';
+ if(q.getAll('unassigned').length>1||(responsibility!==null&&!['0','1'].includes(responsibility))||(mine&&unassigned))throw new RequestError('Filtro de responsável inválido.');
  if(kind&&!Object.hasOwn(INTAKE_KINDS,kind)||status&&!Object.hasOwn(INTAKE_STATUSES,status))throw new RequestError('Filtro inválido.');
  const cursor=q.get('cursor')||'',parts=cursor.split('|');if(cursor&&(parts.length!==2||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(parts[0])||!guestUuid.test(parts[1])))throw new RequestError('Atualize a consulta.');
  const overview=q.get('overview')==='1',alert=q.get('alert')||'';
  if(alert&&!['due_today','past_due'].includes(alert))throw new RequestError('Filtro inválido.');
- const scope=overview?hubRequestPredicate((await resolveOperationFilters(op.ownerId,q)).filters):{sql:'1',args:[] as unknown[]};
- const where='owner_id=?'+(kind?' AND kind=?':'')+(status?' AND status=?':'')+(mine?' AND responsible_user_id=?':'')+(cursor?' AND (received_at<? OR (received_at=? AND id<?))':'')+' AND '+scope.sql+(alert?` AND ${requestDeadlineSql} AND ${requestNeededOnSql}${alert==='due_today'?'=':'<'}?`:'');
- const args=[op.ownerId,...kind?[kind]:[],...status?[status]:[],...mine?[op.actor.userId]:[],...cursor?[parts[0],parts[0],parts[1]]:[],...scope.args,...alert?[operationToday()]:[]];
+ const scope=overview?hubRequestPredicate((await resolveOperationFilters(op.ownerId,q)).filters):{sql:activeIntake('r'),args:[] as unknown[]};
+ const where='owner_id=?'+(kind?' AND kind=?':'')+(status?' AND status=?':'')+(mine?' AND responsible_user_id=?':'')+(unassigned?" AND NULLIF(trim(responsible_user_id),'') IS NULL":'')+(search?` AND (${searchText}) GLOB ?`:'')+(cursor?' AND (received_at<? OR (received_at=? AND id<?))':'')+' AND '+scope.sql+(alert?` AND ${requestDeadlineSql} AND ${requestNeededOnSql}${alert==='due_today'?'=':'<'}?`:'');
+ const args=[op.ownerId,...kind?[kind]:[],...status?[status]:[],...mine?[op.actor.userId]:[],...search?[search]:[],...cursor?[parts[0],parts[0],parts[1]]:[],...scope.args,...alert?[operationToday()]:[]];
  const rows=await all(`SELECT id,kind,protocol,received_at,status,revision,state_code,assigned_at,responsible_name,values_json FROM request_intakes r WHERE ${where} ORDER BY received_at DESC,id DESC LIMIT 101`,...args);
  await serviceReadGuard(op);return {requests:rows.slice(0,100).map(r=>{const v=JSON.parse(r.values_json);return {id:r.id,kind:r.kind,protocol:r.protocol,received_at:r.received_at,status:r.status,name:v.name,location:v.location,address:v.address,responsible_name:r.responsible_name,assigned:!!r.assigned_at};}),next_cursor:rows.length>100?rows[99].received_at+'|'+rows[99].id:null,can_assign:!isRegionalRequest()};
 }
 export async function intakeDetail(op:Operator,id:string){
- await serviceReadGuard(op);if(!guestUuid.test(id))throw missing();const r=await first('SELECT * FROM request_intakes WHERE owner_id=? AND id=?',op.ownerId,id);if(!r)throw missing();
+ await serviceReadGuard(op);if(!guestUuid.test(id))throw missing();const r=await first(`SELECT * FROM request_intakes WHERE owner_id=? AND id=? AND ${activeIntake('request_intakes')}`,op.ownerId,id);if(!r)throw missing();
  const p=r.property_id?await property(op,r.property_id):null,scopeChanged=!!p&&!scopeMatches(r,p),global=!isRegionalRequest();
  const events=await all('SELECT id,action,before_status,after_status,note,actor_name,created_at FROM request_intake_events WHERE owner_id=? AND intake_id=? ORDER BY revision DESC LIMIT 50',op.ownerId,id),files=await all('SELECT id,position FROM request_intake_files WHERE owner_id=? AND intake_id=? ORDER BY position',op.ownerId,id);
  const orders=r.kind==='maintenance'&&p&&!scopeChanged?await all('SELECT id,description,status,version FROM work_orders WHERE owner_id=? AND property_id=? ORDER BY updated_at DESC LIMIT 100',op.ownerId,p.id):[];
  const catalogs=global?{properties:await all('SELECT id,name,control_number,state_code,worksite_id FROM properties WHERE owner_id=? AND archived_at IS NULL ORDER BY control_number,name',op.ownerId),clients:await all('SELECT id,name FROM clients WHERE owner_id=? AND archived_at IS NULL ORDER BY name',op.ownerId),cost_centers:await all('SELECT id,name,client_id FROM cost_centers WHERE owner_id=? AND archived_at IS NULL ORDER BY name',op.ownerId),responsibles:await responsibleOptions(op)}:null;
- await serviceReadGuard(op);if(!await first('SELECT id FROM request_intakes WHERE id=? AND owner_id=? AND revision=?',id,op.ownerId,r.revision))throw conflict();
+ await serviceReadGuard(op);if(!await first(`SELECT id FROM request_intakes WHERE id=? AND owner_id=? AND revision=? AND ${activeIntake('request_intakes')}`,id,op.ownerId,r.revision))throw conflict();
  return {request:{...safe(r),property_name:p?.name||null,scope_changed:scopeChanged,can_triage:!scopeChanged,can_assign:global},events,files,orders,catalogs};
 }
 // A saved (or replayed) close queues the closing notices; the notice module ignores every other action and never throws.
@@ -63,7 +85,7 @@ async function applyIntakeTriage(op:Operator,v:any){
  if(['assign','responsible'].includes(v.action))requireGlobalCatalog();
  const note=guestText(v.note??'',2000,['assign','approve_purchase','close','reopen'].includes(v.action)),orderId=optionalId(v.order_id);
  if((v.action==='link_order')!==!!orderId)throw new RequestError('Confira a ordem de serviço.');
- const r=await first('SELECT * FROM request_intakes WHERE owner_id=? AND id=?',op.ownerId,v.id);if(!r)throw missing();
+ const r=await first(`SELECT * FROM request_intakes WHERE owner_id=? AND id=? AND ${activeIntake('request_intakes')}`,op.ownerId,v.id);if(!r)throw missing();
  const fingerprint=await sha256(JSON.stringify({actor:op.actor.userId,...v,note}));
  const replay=async()=>{const event=await first('SELECT intake_id,revision,request_fingerprint FROM request_intake_events WHERE owner_id=? AND request_id=? AND intake_id=?',op.ownerId,v.request_id,r.id);if(!event)return null;if(event.request_fingerprint!==fingerprint)throw conflict();await serviceReadGuard(op);return {id:event.intake_id,revision:event.revision,alreadySaved:true};};const previous=await replay();if(previous)return previous;
  if(r.revision!==v.revision)throw conflict();
@@ -96,7 +118,7 @@ async function applyIntakeTriage(op:Operator,v:any){
  const eventId=crypto.randomUUID(),revision=r.revision+1;
  try{
   const result=await db().batch([
-   db().prepare(`UPDATE request_intakes SET status=?,revision=?,property_id=?,client_id=?,cost_center_id=?,state_code=?,worksite_id=?,scope_version=?,assigned_at=?,responsible_user_id=?,responsible_name=?,linked_order_id=?,last_event_id=? WHERE id=? AND owner_id=? AND revision=? AND ${guards.map(g=>'('+g.sql+')').join(' AND ')} AND NOT EXISTS(SELECT 1 FROM request_intake_events WHERE request_id=?)`).bind(status,revision,propertyId,clientId,centerId,state,worksite,scope,assignedAt,responsibleId,responsibleName,orderId||r.linked_order_id,eventId,r.id,op.ownerId,r.revision,...guards.flatMap(g=>g.args),v.request_id),
+   db().prepare(`UPDATE request_intakes SET status=?,revision=?,property_id=?,client_id=?,cost_center_id=?,state_code=?,worksite_id=?,scope_version=?,assigned_at=?,responsible_user_id=?,responsible_name=?,linked_order_id=?,last_event_id=? WHERE id=? AND owner_id=? AND revision=? AND ${activeIntake('request_intakes')} AND ${guards.map(g=>'('+g.sql+')').join(' AND ')} AND NOT EXISTS(SELECT 1 FROM request_intake_events WHERE request_id=?)`).bind(status,revision,propertyId,clientId,centerId,state,worksite,scope,assignedAt,responsibleId,responsibleName,orderId||r.linked_order_id,eventId,r.id,op.ownerId,r.revision,...guards.flatMap(g=>g.args),v.request_id),
    db().prepare('INSERT INTO request_intake_events(id,owner_id,intake_id,revision,state_code,action,before_status,after_status,note,actor_user_id,actor_name,request_id,request_fingerprint,created_at) SELECT ?,owner_id,id,revision,state_code,?,?,?,?,?,?,?,?,? FROM request_intakes WHERE id=? AND last_event_id=?').bind(eventId,v.action,r.status,status,note,op.actor.userId,op.actor.fullName||op.actor.displayName,v.request_id,fingerprint,now,r.id,eventId)
   ]);
   if(!result[0].meta.changes){const saved=await replay();if(saved)return saved;throw conflict();}await serviceReadGuard(op);return {id:r.id,revision};
@@ -104,7 +126,7 @@ async function applyIntakeTriage(op:Operator,v:any){
 }
 export async function intakeFile(op:Operator,id:string){
  await serviceReadGuard(op);if(!guestUuid.test(id))throw missing();
- const query='SELECT f.object_key,f.content_type,f.size,f.sha256,r.revision FROM request_intake_files f JOIN request_intakes r ON r.id=f.intake_id AND r.owner_id=f.owner_id WHERE f.id=? AND f.owner_id=?';
+ const query=`SELECT f.object_key,f.content_type,f.size,f.sha256,r.revision FROM request_intake_files f JOIN request_intakes r ON r.id=f.intake_id AND r.owner_id=f.owner_id WHERE f.id=? AND f.owner_id=? AND ${activeIntake('r')}`;
  const row=await first(query,id,op.ownerId);if(!row)throw missing();const object=await bucket().get(row.object_key);if(!object)throw missing();const bytes=new Uint8Array(await object.arrayBuffer());if(bytes.length!==row.size||await hashBytes(bytes)!==row.sha256)throw missing();
  await serviceReadGuard(op);const again=await first(query+' AND r.revision=?',id,op.ownerId,row.revision);if(!again||again.object_key!==row.object_key)throw missing();return new Response(bytes.buffer as ArrayBuffer,{headers:{...GUEST_HEADERS,'X-Content-Type-Options':'nosniff','Content-Type':row.content_type,'Content-Disposition':'inline','Content-Security-Policy':"default-src 'none'; sandbox"}});
 }

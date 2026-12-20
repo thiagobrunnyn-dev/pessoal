@@ -1,3 +1,4 @@
+import {activeIntake} from './operational-visibility';
 import {createHmac, randomBytes, timingSafeEqual} from 'node:crypto';
 import {guestReceipt} from './guest-channel-model';
 import {boundedJson, RequestError} from './http-security';
@@ -13,7 +14,7 @@ type AgentDependencies = {
 type Json = Record<string, unknown>;
 type AuthorizedConfig = {ownerId: string; identityKey: string; session: string};
 type Receipt = {protocol: string; received_at: string};
-type SavedReceipt = Receipt & {sender_hash: string; request_fingerprint: string};
+type SavedReceipt = Receipt & {active: number; sender_hash: string; request_fingerprint: string};
 
 const SECRET = /^[a-f0-9]{64}$/;
 const SESSION = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/;
@@ -42,7 +43,7 @@ function hash(key: string, ...parts: unknown[]): string {
   return createHmac('sha256', Buffer.from(key, 'hex')).update(JSON.stringify(parts)).digest('hex');
 }
 
-function requestAgentSenderHash(identityKey: string, session: string, senderJid: string): string {
+export function requestAgentSenderHash(identityKey: string, session: string, senderJid: string): string {
   return hash(identityKey, 'sender', session, senderJid);
 }
 
@@ -118,7 +119,7 @@ export function createRequestAgent(d: AgentDependencies) {
     await limitSender(db, senderHash, 'status', now());
     const row = await db.prepare(`SELECT i.protocol,i.status,i.received_at
       FROM request_agent_intakes a JOIN request_intakes i ON i.id=a.intake_id AND i.owner_id=a.owner_id
-      WHERE a.owner_id=? AND a.session=? AND a.sender_hash=? AND i.protocol=?`)
+      WHERE a.owner_id=? AND a.session=? AND a.sender_hash=? AND i.protocol=? AND ${activeIntake('i')}`)
       .bind(config.ownerId, config.session, senderHash, protocol).first<Receipt & {status: string}>();
     if (!row) throw missing();
     return reply(row);
@@ -134,7 +135,7 @@ export function createRequestAgent(d: AgentDependencies) {
     const fingerprint = hash(identityKey, 'request', kind, values);
     const eventScope = [ownerId, session, eventHash];
     const replay = async () => {
-      const saved = await db.prepare(`SELECT i.protocol,i.received_at,a.sender_hash,a.request_fingerprint
+      const saved = await db.prepare(`SELECT i.protocol,i.received_at,a.sender_hash,a.request_fingerprint,${activeIntake('i')} active
         FROM request_agent_intakes a JOIN request_intakes i ON i.id=a.intake_id AND i.owner_id=a.owner_id
         WHERE a.owner_id=? AND a.session=? AND a.event_hash=?`).bind(...eventScope).first<SavedReceipt>();
       if (saved && (saved.sender_hash !== senderHash || saved.request_fingerprint !== fingerprint)) {
@@ -142,8 +143,8 @@ export function createRequestAgent(d: AgentDependencies) {
       }
       return saved;
     };
-    const receipt = async (saved: Receipt, alreadySaved: boolean) => {
-      // Persisted requests remain confirmed even if a transient queue failure needs a later replay.
+    const receipt = async (saved: Receipt & {active?: number}, alreadySaved: boolean) => {
+      if (saved.active === 0) return reply(guestReceipt(saved, true)); // A replay may confirm the prior receipt but must not requeue it.
       try { await d.notify(ownerId, saved.protocol, senderJid); } catch { throw unavailable(); }
       return reply(guestReceipt(saved, alreadySaved), alreadySaved ? 200 : 201);
     };

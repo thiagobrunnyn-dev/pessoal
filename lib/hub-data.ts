@@ -1,4 +1,5 @@
 import {maintenanceEvidenceSql} from './maintenance-evidence';
+import {hubActivity,type HubActivityDay} from './hub-activity';
 import {hubRequests,type HubRequestRow} from './hub-requests';
 import {all,first} from './maintenance';
 import {resolveOperationFilters,operationPropertyPredicate,type ResolvedOperationFilters} from './operation-filters';
@@ -9,6 +10,7 @@ export type ServiceStatus='open'|'in_progress'|'pending'|'evidence_pending'|'com
 export type ServiceChartRow={status:ServiceStatus;orders:number;air:number;cleaning:number;total:number};
 export type HubAttention={overdue:number;items:{id:string;title:string;property:string;owner:string|null;due:string;status:string;href:string}[]};
 export type HubSummary=ResolvedOperationFilters&{
+ activity?:HubActivityDay[]|null;
  requests:HubRequestRow[];
  attention?:HubAttention;
  counts:{equipment:number;properties:number;completed:number;overdue:number};
@@ -52,14 +54,14 @@ export async function hubAttention(ownerId:string,filters:ResolvedOperationFilte
  return {overdue:rows.length?number(rows[0].overdue):0,items:rows.map(row=>({id:row.kind+':'+row.id,title:row.title,property:row.property,owner:row.owner??null,due:row.due,status:status[row.status]||'Consultar situação',href:href[row.kind]+encodeURIComponent(row.id)}))};
 }
 
-/** One scoped option read and four scoped aggregate reads shared by cards/charts; only property labels and counts, never people or histories. */
+/** The cards and charts share the same resolved property filters and regional scope. */
 export async function hubData(ownerId:string,query=new URLSearchParams()):Promise<HubSummary>{
  const resolved=await resolveOperationFilters(ownerId,query),scope=operationPropertyPredicate(resolved.filters),historical=operationPropertyPredicate(resolved.filters,'hp');
  const filtered=Object.values(resolved.filters).some(Boolean);
  const historyScope=filtered?`EXISTS(SELECT 1 FROM equipment he JOIN properties hp ON hp.id=he.property_id AND hp.owner_id=he.owner_id WHERE he.id=m.equipment_id AND he.owner_id=m.owner_id AND ${historical.sql})`:'1';
  const scopedSchedule=scheduleFrom+' AND '+scope.sql;
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Belem',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
- const [requests,counts,occupancy,next,attention]=await Promise.all([
+ const [requests,counts,occupancy,next,attention,activity]=await Promise.all([
   hubRequests(ownerId,resolved.filters,today),
   first(`SELECT
    (SELECT count(*) FROM equipment e JOIN properties p ON p.id=e.property_id AND p.owner_id=e.owner_id WHERE e.owner_id=? AND e.archived_at IS NULL AND p.archived_at IS NULL AND ${scope.sql}) equipment,
@@ -103,7 +105,8 @@ export async function hubData(ownerId:string,query=new URLSearchParams()):Promis
     WHERE p.owner_id=? AND p.archived_at IS NULL AND ${scope.sql} GROUP BY p.id ORDER BY p.control_number,p.name,p.id
    ) current_occupancy`,ownerId,...scope.args),
   first(`SELECT s.equipment_id,s.equipment_name,s.property_name,s.location,s.due_date ${scopedSchedule} ORDER BY s.due_date,s.equipment_name LIMIT 1`,ownerId,...scope.args),
-  hubAttention(ownerId,resolved.filters,today).catch(()=>undefined)
+  hubAttention(ownerId,resolved.filters,today).catch(()=>undefined),
+  hubActivity(ownerId,resolved.filters,today).catch(()=>null)
  ]);
  if(!counts||!occupancy)throw new Error('Resumo operacional indisponível');
  const services:ServiceChartRow[]=(['open','in_progress','pending','evidence_pending','completed','not_performed'] as ServiceStatus[]).map(status=>({status,orders:0,air:0,cleaning:0,total:0}));
@@ -116,7 +119,7 @@ export async function hubData(ownerId:string,query=new URLSearchParams()):Promis
  const guests=number(occupancy.guests),capacity=number(occupancy.confirmed_capacity),unknown=number(occupancy.unknown_properties);
  const complete=number(occupancy.properties_total)>0&&unknown===0;
  if(complete&&guests>capacity)throw new Error('Capacidade e ocupação inconsistentes');
- return {...resolved,requests,attention,counts:{equipment:number(counts.equipment),properties:number(occupancy.properties_total),completed:number(counts.completed),overdue:number(counts.overdue)},
+ return {...resolved,requests,attention,activity,counts:{equipment:number(counts.equipment),properties:number(occupancy.properties_total),completed:number(counts.completed),overdue:number(counts.overdue)},
   occupancy:{guests,available:complete?capacity-guests:null,confirmed_capacity:capacity,unknown_properties:unknown,room_count:number(occupancy.room_count)},
   charts:{occupancy:properties,services},pending:{...pending,total:pending.orders+pending.air+pending.cleaning},nextMaintenance:next as HubSummary['nextMaintenance'],today,asOf:new Date().toISOString()};
 }

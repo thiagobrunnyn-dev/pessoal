@@ -174,8 +174,8 @@ No installation on a physical iPhone or Android device is claimed by the automat
 
 
 ### Estado, obra e arquivamento (outubro/2026)
-- Encarregado de exemplo: todas as obras no Pará, reconhecido por identidade aprovada; owner/Gerente de exemplo/Mateus preservam gestão global. Headers são os confiáveis do Sites, nunca campos de formulário.
-- Imóvel tem UF estruturada e vínculo opcional explícito à obra/centro de custo. Migração atribui somente as três UFs confirmadas pelo administrador, com regional_assignments; não classifica retrospectivamente serviços, fotos, baseline ou GPS.
+- O encarregado precisa de vínculo ativo com cada obra autorizada. A UF sozinha não concede acesso. A troca de senha preserva somente autorizações válidas e não reativa uma conta revogada.
+- Imóvel tem UF estruturada e vínculo opcional explícito à obra/centro de custo. A migração pública não inclui os vínculos de imóveis da operação. A equipe deve confirmar cada vínculo no ambiente de destino.
 - ALS cobre todo fetch. SELECTs regionais usam CTEs com membro ativo/revisão ao vivo, região atual e snapshot histórico; fontes desconhecidas e qualificadores de esquema falham fechados. SQL de escrita tem CAS e epoch monotônico para reclassificação/movimento concorrente. Conta regional usa os formulários de gestão, sem rotas bearer de escrita.
 - Históricos sem região original e trilhas que possam conter dados anteriores de outro contexto ficam ocultos ao regional. Planos/conferências invalidados por transferência podem exigir intervenção global; não são automaticamente reclassificados.
 - QR de consulta da Limpeza continua sendo uma capacidade pública por portador conforme autorização anterior. Restrições da conta não impedem consulta anônima de um QR já compartilhado; a sessão regional autenticada continua intersectada.
@@ -187,7 +187,7 @@ No installation on a physical iPhone or Android device is claimed by the automat
 Sequência única global, permanente, exibida com no mínimo dois dígitos. Não contém UF. Os imóveis existentes são numerados por created_at/id; novos números são alocados pelo banco na mesma transação da criação, com índice único. Edição, troca de UF, arquivamento e restauração preservam o número. UUID e QR permanecem intactos. Filtro de UF separado na lista de imóveis; seletores de imóvel mostram seu número.
 
 ### Perfis, autoria e aceite de execução
-Diretórios de Colaboradores, Técnicos e Encarregados, com foto opcional otimizada no cliente e perfil privado. Vínculo cadastral a uma conta ativa é exclusivo do administrador e não concede ACL. Encarregado de exemplo continua somente PA; demais gestores preservam seus escopos. Perfis gerais e de outros estados não entram no diretório regional.
+Diretórios de Colaboradores, Técnicos e Encarregados, com foto opcional otimizada no cliente e perfil privado. Vínculo cadastral a uma conta ativa é exclusivo do administrador e não concede ACL. O encarregado só consulta as obras atribuídas dentro da região permitida. Os demais gestores preservam seus escopos. Perfis gerais e de outros estados não entram no diretório regional.
 Novos registros guardam executor declarado e autor desta versão como snapshots. Correção mantém a trilha e exige novo aceite da versão atual. Selecionar perfil não assina por terceiro. Conta vinculada exata ou o mesmo grant/sessão de escrita podem aceitar a execução correspondente; códigos representam o acesso utilizado, sem verificar identidade pessoal. OS e Entregas continuam usando contas operacionais, sem novo portal externo.
 Assinatura é desenho feito no momento, PNG estático 960x320, validado contra imagem vazia, estrutura inválida e excesso de tamanho. Aceite separado da conferência: identidade de acesso, timestamp servidor, texto versionado, revisão/digest do registro e hash da imagem. Assinatura privada somente gestão; não há alegação de ICP/biometria/prova independente de execução. Não se semeiam assinaturas, aceites ou perfis reais.
 QR público da Limpeza inclui somente foto/nome/função do executor vinculados ao ato real daquele local. Rota contextual confere token vivo, local, registro, revisão e asset exato; não expõe diretório, conta/email, GPS, assinatura ou aceite. Revogação do QR vale para a foto. Fotos e assinaturas históricas não são apagadas quando o perfil muda.
@@ -233,7 +233,7 @@ Novos registros usam regra de evidência versão 2: três fotos Antes e três De
 
 ## Formulários gerais de manutenção e compra
 
-- `/formularios/manutencao` e `/formularios/compra` são formulários independentes, sem login do solicitante e comuns a todas as obras. A manutenção pede nome, função, empresa, local/endereço e descrição, com contato e fotos opcionais. Compra pede solicitante, empresa, obra, itens/quantidades e justificativa, com centro de custo, data necessária e anexos em imagem opcionais.
+- `/formularios/manutencao` e `/formularios/compra` exigem login de operador. Os canais por imóvel seguem as próprias regras de acesso. A manutenção pede nome, função, empresa, local/endereço e descrição, com contato e fotos opcionais. Compra pede solicitante, empresa, obra, itens/quantidades e justificativa, com centro de custo, data necessária e anexos em imagem opcionais.
 - Nenhum endpoint público retorna cadastros de imóveis, empresas, centros de custo ou pessoas. Todos esses campos são declarados por quem envia, sem buscar ou inferir vínculo no cadastro. A resposta pública contém apenas protocolo e horário de recebimento.
 - A gestão recebe em `/solicitacoes`, com filtros de tipo, situação e responsabilidade. Solicitações ainda sem vínculo são visíveis somente à gestão global. Após conferir o local, ela pode vincular o imóvel, empresa/centro de custo e escolher uma conta já autorizada. Isso não cria conta, concessão de acesso ou mensagem. Sem responsável escolhido, o pedido permanece na fila.
 - Manutenção exige imóvel conferido na atribuição; a UF, obra e geração de escopo vêm desse imóvel. Compra sem imóvel recebe uma UF explicitamente conferida pela gestão global. O regional só vê PA com os vínculos atuais dentro de seu escopo. Mudança de UF/obra do imóvel invalida a visibilidade histórica; voltar à UF anterior não recupera a geração antiga. Vínculos conferidos são preservados no histórico.
@@ -281,6 +281,15 @@ Para verificar as mudanças de acesso, painel e integração, rode `node tests/p
 ## Vídeos de ajuda
 
 O botão "Ver como funciona", no cabeçalho das telas internas, abre um vídeo curto sobre a tela atual e lista os demais. A lista, com a tela de cada vídeo, fica em `lib/help-videos.ts`; o botão e a janela, em `app/components/help-video.tsx`. Os arquivos ficam em `public/ajuda` (MP4 em H.264 e AAC, com o índice no início, até 3 MB cada) e são públicos: grave somente telas com dados fictícios. Para trocar um vídeo, substitua o arquivo e ajuste a duração na lista; `tests/help-videos.cjs` confere a lista, os arquivos e a presença do botão.
+
+## Revisão de 20/12 sobre a v176
+
+A cópia pública acompanha as mudanças em Solicitações e nos avisos da ficha do imóvel. O código de produção e o histórico privado do Sites ficam separados deste repositório.
+
+- Consulte [recuperação de senha](docs/recuperacao-por-email.md) e [permissões por obra](docs/escopo-obras.md) antes de habilitar os recursos. A migração 0061 acrescenta dois campos de controle de revisão. Teste primeiro em uma base isolada.
+- A numeração das migrações desta branch segue a sequência do painel. A branch de hospedagem tem outra sequência a partir de 0057 e precisa de conciliação antes de qualquer mesclagem.
+- Use `npm run typecheck`, `npm test` e `npm run build` na cópia de teste. O pós-build verifica os arquivos estáticos gerados. Para testar a troca de versão, use uma aba aberta antes da atualização e outra nova.
+- O ambiente de testes usa exemplos para endereços, identificadores, contas e integrações. Os testes locais não verificam entrega de mensagens, recebimento de e-mail ou conexão com serviços reais.
 
 ## Configuração da cópia pública
 

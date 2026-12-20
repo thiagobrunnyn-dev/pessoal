@@ -28,7 +28,7 @@ export default function HelpVideoButton() {
 
   return (
     <>
-      <button ref={trigger} type="button" className="help-video-button" onClick={() => setOpenId(helpVideoFor(pathname).id)} aria-haspopup="dialog" title="Ver um vídeo curto sobre esta tela">
+      <button ref={trigger} type="button" className="help-video-button" onClick={() => setOpenId(helpVideoFor(pathname).id)} aria-haspopup="dialog" aria-label="Ver como funciona" title="Ver um vídeo curto sobre esta tela">
         <CirclePlay size={18} aria-hidden="true"/>
         <span className="help-video-label">Ver como funciona</span>
       </button>

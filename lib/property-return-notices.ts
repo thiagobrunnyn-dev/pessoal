@@ -12,7 +12,7 @@ const route='/api/property-return-notices';
 const missing=()=>new RequestError('Imóvel ou aviso indisponível neste acesso.',404);
 const stale=()=>new RequestError('O aviso ou o imóvel mudou. Atualize a ficha e confira antes de tentar novamente.',409);
 const current='p.id=r.property_id AND p.owner_id=r.owner_id AND p.state_code IS r.state_code AND p.worksite_id IS r.worksite_id AND COALESCE((SELECT version FROM occupancy_property_scopes WHERE property_id=p.id),0)=r.scope_version';
-const selection='r.id,r.planned_on,r.responsible,r.received_by,r.received_on,r.received_time,r.recorded_at';
+const selection='r.id,r.planned_on,r.responsible,r.received_by,r.received_on,r.received_time,r.recorded_at,r.notice_key IS NOT NULL has_notice';
 const read=async(op:Operator,id:string,pid:string,fields:string)=>first(`SELECT ${fields} FROM property_return_notices r JOIN properties p ON ${current} WHERE r.id=? AND r.property_id=? AND r.owner_id=?`,id,pid,op.ownerId);
 const member=async()=>{const op=await getOperator();if(!op||op.integrationId)throw new RequestError('Acesso restrito à equipe autorizada.',401);await allowed(op);return op;};
 async function allowed(op:Operator){await recheckOperator(op);const g=operatorGuard(op);if(!await first('SELECT 1 allowed WHERE '+g.sql,...g.args))throw new RequestError('Acesso operacional encerrado.',403);}
@@ -41,9 +41,9 @@ export async function listReturnNotices(request:Request){try{
  const rows=await all(`SELECT ${selection} FROM property_return_notices r JOIN properties p ON ${current} WHERE r.owner_id=? AND r.property_id=? ORDER BY r.recorded_at IS NOT NULL,r.created_at DESC,r.id DESC LIMIT 16`,op.ownerId,p.id);
  await allowed(op);const today=belemToday();
  const latest=await property(op,p.id);if(latest.revision!==p.revision||latest.scope_version!==p.scope_version)throw stale();
- return json({property:{name:p.name,address:p.address,archived:!!p.archived_at,revision:p.revision,scopeVersion:p.scope_version},today,more:rows.length>15,notices:rows.slice(0,15).map(r=>({...r,status:status(r.planned_on,r.recorded_at,today),receiptUrl:r.recorded_at?`${route}/${r.id}/receipt?property_id=${encodeURIComponent(p.id)}`:null}))});
+ return json({property:{name:p.name,address:p.address,archived:!!p.archived_at,revision:p.revision,scopeVersion:p.scope_version},today,more:rows.length>15,notices:rows.slice(0,15).map(({has_notice,...r})=>({...r,noticeUrl:has_notice?`${route}/${r.id}/original?property_id=${encodeURIComponent(p.id)}`:null,status:status(r.planned_on,r.recorded_at,today),receiptUrl:r.recorded_at?`${route}/${r.id}/receipt?property_id=${encodeURIComponent(p.id)}`:null}))});
  }catch(e){return response(e);}}
-async function plan(op:Operator,request:Request){
+async function legacyPlan(op:Operator,request:Request){
  const b=await boundedJson(request,1400);
  if(!b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).sort().join(',')!=='id,planned_on,property_id,responsible,revision,scope_version'||typeof b.id!=='string'||!serviceUuid.test(b.id))throw new RequestError('Confira os dados da previsão.');
  const p=await property(op,field(b.property_id,36,'o imóvel'));checkScope(p,b.revision,b.scope_version);
@@ -60,15 +60,42 @@ async function plan(op:Operator,request:Request){
  if(!result.meta.changes&&!same(await past()))throw new RequestError('Já existe previsão em aberto ou o imóvel mudou. Atualize a ficha.',409);
  return json({id:b.id});
 }
-async function receiptFile(value:FormDataEntryValue|null){
- if(!(value instanceof File)||!value.size||value.size>LIMIT)throw new RequestError('Anexe um comprovante de até 4 MB.');
+function validateForm(f:FormData,fields:string[],message:string){
+ const keys=new Set(fields);
+ for(const k of f.keys())if(!keys.has(k)||f.getAll(k).length!==1)throw new RequestError(message);
+}
+async function plan(op:Operator,f:FormData){
+ validateForm(f,['id','property_id','revision','scope_version','planned_on','responsible','notice'],'Confira os campos do aviso.');
+ const id=field(f.get('id'),36,'o aviso');if(!serviceUuid.test(id))throw missing();
+ const p=await property(op,field(f.get('property_id'),36,'o imóvel'));checkScope(p,f.get('revision'),f.get('scope_version'));
+ const day=field(f.get('planned_on'),10,'a data prevista'),person=field(f.get('responsible'),120,'o responsável');
+ if(!validDate(day))throw new RequestError('Informe uma data prevista válida.');
+ const file=await receiptFile(f.get('notice'),'aviso');
+ const past=()=>read(op,id,p.id,'r.planned_on,r.responsible,r.created_by,r.notice_hash');
+ const same=(x:any)=>x?.planned_on===day&&x.responsible===person&&x.notice_hash===file.sha256&&x.created_by===op.actor.userId;
+ const existing=await past();if(existing){if(!same(existing))throw stale();await allowed(op);return json({id});}
+ const key=`property-return-originals/${op.ownerId}/${p.id}/${id}/${crypto.randomUUID()}`;
+ let uploaded=false,attempted=false,returned=false;
+ try{
+  await bucket().put(key,file.bytes,{httpMetadata:{contentType:file.contentType,cacheControl:'private, no-store'}});uploaded=true;
+  await allowed(op);const g=guard(op,p);attempted=true;
+  const result=await db().prepare(`INSERT INTO property_return_notices(id,owner_id,property_id,state_code,worksite_id,scope_version,planned_on,responsible,created_by,created_at,notice_key,notice_type,notice_size,notice_hash)
+   SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE ${g.sql} AND NOT EXISTS(SELECT 1 FROM property_return_notices WHERE id=? OR (owner_id=? AND property_id=? AND scope_version=? AND recorded_at IS NULL))`)
+   .bind(id,op.ownerId,p.id,p.state_code,p.worksite_id,p.scope_version,day,person,op.actor.userId,new Date().toISOString(),key,file.contentType,file.size,file.sha256,...g.args,id,op.ownerId,p.id,p.scope_version).run();returned=true;
+  if(result.meta.changes)uploaded=false;
+  await allowed(op);
+  if(!result.meta.changes&&!same(await past()))throw new RequestError('Já existe previsão em aberto ou o imóvel mudou. Atualize a ficha.',409);
+  return json({id});
+ }finally{if(uploaded&&(!attempted||returned))try{await bucket().delete(key);}catch{}}
+}
+async function receiptFile(value:FormDataEntryValue|null,label='comprovante'){
+ if(!(value instanceof File)||!value.size||value.size>LIMIT)throw new RequestError(`Anexe um ${label} de até 4 MB.`);
  if(value.type==='application/pdf'){const f=await readMuralPdf(value);return {bytes:f.bytes,sha256:f.sha256,size:f.size,contentType:'application/pdf'};}
  const f=new FormData();f.set('front_photo',value);
- try{return await readPropertyFrontPhoto(f,sanitizePhoto);}catch{throw new RequestError('Envie um comprovante em PDF, JPG, PNG ou WebP válido.');}
+ try{return await readPropertyFrontPhoto(f,sanitizePhoto);}catch{throw new RequestError(`Envie um ${label} em PDF, JPG, PNG ou WebP válido.`);}
 }
-async function record(op:Operator,request:Request){
- const f=await boundedForm(request,LIMIT+32*1024),keys=new Set(['id','property_id','revision','scope_version','request_id','received_by','received_on','received_time','receipt']);
- for(const k of f.keys())if(!keys.has(k)||f.getAll(k).length!==1)throw new RequestError('Confira os campos da entrega.');
+async function record(op:Operator,f:FormData){
+ validateForm(f,['id','property_id','revision','scope_version','request_id','received_by','received_on','received_time','receipt'],'Confira os campos da entrega.');
  const id=field(f.get('id'),36,'o aviso'),rid=field(f.get('request_id'),36,'o envio');if(!serviceUuid.test(id)||!serviceUuid.test(rid))throw missing();
  const p=await property(op,field(f.get('property_id'),36,'o imóvel'));checkScope(p,f.get('revision'),f.get('scope_version'));
  const who=field(f.get('received_by'),120,'quem recebeu as chaves'),on=field(f.get('received_on'),10,'a data da entrega'),time=field(f.get('received_time'),5,'a hora da entrega');
@@ -96,19 +123,26 @@ async function record(op:Operator,request:Request){
 }
 export async function saveReturnNotice(request:Request){try{
  const op=await member();requireSameOrigin(request);
- return await (request.headers.get('content-type')?.startsWith('application/json')?plan(op,request):record(op,request));
+ if(request.headers.get('content-type')?.startsWith('application/json'))return await legacyPlan(op,request);
+ if(!request.headers.get('content-type')?.startsWith('multipart/form-data'))throw new RequestError('Anexe o aviso original em PDF ou foto.');
+ const f=await boundedForm(request,LIMIT+32*1024);
+ return await (f.has('planned_on')||f.has('notice')?plan(op,f):record(op,f));
  }catch(e){return response(e);}}
-export async function downloadReturnReceipt(request:Request,{params}:{params:Promise<{id:string}>}){try{
+type DownloadContext={params:Promise<{id:string}>};
+async function downloadEvidence(request:Request,{params}:DownloadContext,kind:'receipt'|'notice'){try{
  const op=await member(),{id}=await params,pid=new URL(request.url).searchParams.get('property_id')||'';
  if(!serviceUuid.test(id)||!serviceUuid.test(pid))throw missing();
- const fields='r.receipt_key,r.receipt_type,r.receipt_size,r.receipt_hash';
- const item=await read(op,id,pid,fields);if(!item?.receipt_key||item.receipt_size<1||item.receipt_size>LIMIT)throw missing();
+ const fields=kind==='receipt'?'r.receipt_key AS object_key,r.receipt_type AS object_type,r.receipt_size AS object_size,r.receipt_hash AS object_hash':'r.notice_key AS object_key,r.notice_type AS object_type,r.notice_size AS object_size,r.notice_hash AS object_hash';
+ const item=await read(op,id,pid,fields);if(!item?.object_key||item.object_size<1||item.object_size>LIMIT)throw missing();
  const extensions:Record<string,string>={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
- const ext=extensions[item.receipt_type];if(!ext)throw missing();
- const object=await bucket().get(item.receipt_key);if(!object||object.size!==item.receipt_size)throw missing();
+ const ext=extensions[item.object_type];if(!ext)throw missing();
+ const object=await bucket().get(item.object_key);if(!object||object.size!==item.object_size)throw missing();
  const bytes=await object.arrayBuffer(),hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join('');
- if(bytes.byteLength!==item.receipt_size||hash!==item.receipt_hash)throw missing();
+ if(bytes.byteLength!==item.object_size||hash!==item.object_hash)throw missing();
  await allowed(op);
- if((await read(op,id,pid,fields))?.receipt_key!==item.receipt_key)throw missing();
- return new Response(bytes,{headers:{...PRIVATE_FRONT_PHOTO_HEADERS,'Content-Type':item.receipt_type,'Content-Disposition':`attachment; filename="recibo-entrega-chaves.${ext}"`}});
+ if((await read(op,id,pid,fields))?.object_key!==item.object_key)throw missing();
+ return new Response(bytes,{headers:{...PRIVATE_FRONT_PHOTO_HEADERS,'Content-Type':item.object_type,'Content-Disposition':`attachment; filename="${kind==='notice'?'aviso-de-devolucao':'recibo-entrega-chaves'}.${ext}"`}});
  }catch(e){return response(e);}}
+
+export function downloadReturnReceipt(request:Request,context:DownloadContext){return downloadEvidence(request,context,'receipt');}
+export function downloadReturnOriginal(request:Request,context:DownloadContext){return downloadEvidence(request,context,'notice');}

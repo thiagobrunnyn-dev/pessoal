@@ -26,7 +26,7 @@ export function canAdminister(op:Operator|null):boolean{
 }
 export function operatorGuard(op:Operator){const base=op.integrationId?integrationGuard(op.integrationId,op.ownerId):op.role==='owner'?{sql:'1',args:[]}:managerGuard(op.actor.userId,op.revision,op.role==='admin'),region=regionalWriteGuard();return {sql:'('+base.sql+') AND ('+region.sql+')',args:[...base.args,...region.args]};}
 export async function managerActive(userId:string,revision?:number,requireAdmin=false){const g=managerGuard(userId,revision,requireAdmin);return !!await first('SELECT 1 permitted WHERE '+g.sql,...g.args);}
-async function operatorFor(actor:ChatGPTUser|null):Promise<Operator|null>{
+export async function operatorFor(actor:ChatGPTUser|null):Promise<Operator|null>{
   if (!actor) return null;
   if (actor.userId === SITE_OWNER_ID) return {actor,ownerId:SITE_OWNER_ID,role:'owner',title:'Sócio-administrador',revision:0};
   const member = await first("SELECT revision,email,role FROM app_members WHERE user_id=? AND "+memberScope+" AND status='active'",actor.userId,...memberScopeArgs);

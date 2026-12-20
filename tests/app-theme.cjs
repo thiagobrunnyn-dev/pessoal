@@ -39,7 +39,7 @@ async function test(name, body) {
 }
 
 // Telas da equipe (ganham o menu lateral) e telas de quem é de fora (ficam simples).
-const FRAMED = ['arquivados', 'cadastros', 'centrais', 'configuracoes', 'entregas', 'equipamentos', 'equipe', 'gestao-a-vista', 'hoje', 'hospedes', 'imoveis', 'limpeza', 'mobilizacoes', 'ocupacao', 'ordens', 'pessoas', 'prestadores', 'servicos-laudos', 'solicitacoes', 'veiculos', 'whatsapp'];
+const FRAMED = ['arquivados', 'cadastros', 'centrais', 'configuracoes', 'entregas', 'equipamentos', 'equipe', 'gestao-a-vista', 'hoje', 'hospedes', 'imoveis', 'lavanderia', 'limpeza', 'mobilizacoes', 'ocupacao', 'ordens', 'pessoas', 'prestadores', 'servicos-laudos', 'solicitacoes', 'veiculos', 'whatsapp'];
 const PLAIN = ['acesso', 'canal', 'entrar', 'formularios', 'mapa'];
 
 (async () => {
@@ -177,8 +177,8 @@ const PLAIN = ['acesso', 'canal', 'entrar', 'formularios', 'mapa'];
     const cases = {'/': '/', '': '/', '/hoje': '/hoje', '/imoveis': '/imoveis', '/imoveis/abc': '/imoveis', '/imoveis/importar': '/imoveis', '/equipamentos/abc': '/centrais', '/limpeza/locais/abc': '/limpeza', '/pessoas': '/cadastros', '/hospedes': '/cadastros', '/prestadores': '/cadastros', '/veiculos': '/cadastros', '/arquivados': '/cadastros', '/configuracoes/mapas': '/configuracoes'};
     for (const [pathname, target] of Object.entries(cases)) assert.equal(menuTarget(pathname), target, pathname);
     const source = read('app/components/hub-navigation.tsx');
-    for (const href of ['/hoje', '/centrais', '/ordens', '/limpeza', '/servicos-laudos', '/solicitacoes', '/whatsapp', '/entregas', '/gestao-a-vista', '/imoveis', '/ocupacao', '/mobilizacoes', '/cadastros']) assert.match(source, new RegExp(`<NavLink [^>]*href="${href}"`), href);
-    assert.match(source, /href="https:\/\/lavanderia\.example\.invalid" target="_blank" rel="noopener noreferrer"/);
+    for (const href of ['/hoje', '/centrais', '/ordens', '/limpeza', '/servicos-laudos', '/solicitacoes', '/whatsapp', '/entregas', '/gestao-a-vista', '/imoveis', '/ocupacao', '/mobilizacoes', '/cadastros', '/lavanderia']) assert.match(source, new RegExp(`<NavLink [^>]*href="${href}"`), href);
+    assert.doesNotMatch(source, /uniformes-controle-demo/);
   });
 
   await test('o menu administrativo mantém os acessos conforme as permissões do operador', () => {

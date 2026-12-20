@@ -1,4 +1,4 @@
-import {env} from 'cloudflare:workers';
+import {env,waitUntil} from 'cloudflare:workers';
 import type {Operator} from './app-access';
 import {db} from './maintenance';
 import {SITE_OWNER_ID} from './owner-access';
@@ -21,7 +21,7 @@ const central = createWhatsappApi({db,
   all: async <T>(sql: string, ...args: unknown[]) => (await db().prepare(sql).bind(...args).all<T>()).results,
   noCache: n8nHeaders,
 });
-export const n8nApi = createN8nApi({db, ownerId: SITE_OWNER_ID,
+export const n8nApi = createN8nApi({db, ownerId: SITE_OWNER_ID, waitUntil,
   config: () => ({token: env.MOBILIZA_N8N_API_TOKEN, session: env.MOBILIZA_WHATSAPP_REQUEST_SESSION,
     legacyOwnerId: env.LEGACY_AUTOMATION_OWNER_ID}),
   ingest: body => central.POST(new Request('https://mobilizafacilities.com.br/api/whatsapp', {

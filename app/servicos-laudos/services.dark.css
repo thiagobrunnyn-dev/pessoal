@@ -6,4 +6,5 @@
 :root[data-theme=dark] .service-attachments{border-color:#22394c}
 :root[data-theme=dark] .service-record-values dt{color:#92a7b8}
 :root[data-theme=dark] .service-current{border-left-color:#ed641a}
+:root[data-theme=dark] .service-report-review{border-inline-start-color:#ed641a}
 }

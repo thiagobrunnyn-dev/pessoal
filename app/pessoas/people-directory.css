@@ -20,6 +20,17 @@ div:has(>.people-city-popup){z-index:200}.people-city-popup{position:relative;ov
 
 .person-uppercase,.people-city-input input{text-transform:uppercase}
 
+.people-sector-group + .people-sector-group{margin-top:24px}
+.people-sector-heading{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:12px 0;
+}
+.people-sector-heading h3{margin:0;font-size:18px;overflow-wrap:anywhere}
+.people-sector-heading .pill{flex-shrink:0}
+
 @media(max-width:640px){.people-card .people-secondary dd{font-size:14px;font-weight:500;line-height:1.45}}
 
 .people-control{display:block;margin-bottom:5px;color:#576c7b;font-size:14px;font-weight:650;line-height:1.3;font-variant-numeric:tabular-nums}.people-number-setup{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:18px 0;padding:16px;border:1px solid var(--line);border-radius:9px;background:#f5f8fa}.people-number-setup p{font-size:14px;line-height:1.45;margin:6px 0 0;max-width:540px;color:var(--muted)}.people-number-setup .button{min-height:44px;white-space:normal;flex:none}@media(max-width:640px){.people-number-setup{align-items:stretch;flex-direction:column}.people-number-setup .button{width:100%}}

@@ -1,6 +1,6 @@
 export class RequestError extends Error{constructor(message:string,public status=400){super(message);}}
 export function requireSameOrigin(request:Request){if(request.headers.get('origin')!==new URL(request.url).origin)throw new RequestError('Origem inválida.',403);}
-async function readBoundedBody(request:Request,max:number){
+export async function readBoundedBody(request:Request,max:number){
  if(Number(request.headers.get('content-length')||0)>max)throw new RequestError('Arquivo ou solicitação acima do limite.',413);
  const reader=request.body?.getReader();if(!reader)return new Uint8Array();let size=0;const chunks:Uint8Array[]=[];
  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>max){await reader.cancel();throw new RequestError('Arquivo ou solicitação acima do limite.',413);}chunks.push(value);}}finally{reader.releaseLock();}

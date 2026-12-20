@@ -9,6 +9,7 @@ export type LaundryDelivery = {
 export type LegacyQueueDependencies = {
   ownerId: string; rpc: LegacyRpc; ready: () => Promise<void>;
   deliver: (payload: LaundryDelivery) => Promise<{provider_id: string}>;
+  measure?: <T>(stage:'readiness'|'receipt'|'claim'|'render_pdf'|'bridge'|'settle',fn:()=>Promise<T>)=>Promise<T>;
 };
 
 export class LegacyQueueError extends Error {
@@ -110,6 +111,7 @@ export async function renderLaundryPdf(item: LaundryItem) {
 }
 
 export function createLegacyQueues(deps: LegacyQueueDependencies) {
+  const measure:NonNullable<LegacyQueueDependencies['measure']> = deps.measure ?? ((_stage,fn)=>fn());
   const ownerId = text(deps.ownerId, 200, 'Proprietário da integração');
   const rpc = (name: string, values: JsonObject = {}) => deps.rpc(name, {p_owner_id: ownerId, ...values});
   return {
@@ -139,32 +141,36 @@ export function createLegacyQueues(deps: LegacyQueueDependencies) {
         exact(body, ['action', 'event_id', 'provider_id']);
         const eventId = text(body.event_id, 36, 'Evento'), providerId = text(body.provider_id, 300, 'Provedor', true);
         if (!uuid.test(eventId)) throw new LegacyQueueError('Evento inválido');
-        return rpc('mobiliza_laundry_receipt', {p_event_id: eventId, p_provider_id: providerId});
+        return measure('receipt',()=>rpc('mobiliza_laundry_receipt', {p_event_id: eventId, p_provider_id: providerId}));
       }
       if (body.action !== 'dispatch') throw new LegacyQueueError('Ação inválida');
       exact(body, ['action']);
       const deadline = Date.now() + 50_000;
-      await deps.ready(); // Verify the delivery bridge before reserving an irreversible send.
+      await measure('readiness',()=>deps.ready()); // Verify before reserving an irreversible send.
       let sent = 0, uncertain = 0, failed = 0;
       for (let n = 0; n < 3; n++) {
         if (Date.now() > deadline - 28_000) break;
-        const claimed = object(boundedJson(await rpc('mobiliza_laundry_claim'), 300_000), 'Resposta da fila inválida');
+        const claimed = object(boundedJson(await measure('claim',()=>rpc('mobiliza_laundry_claim')), 300_000), 'Resposta da fila inválida');
         if (claimed.item == null) break;
         let item: LaundryItem, payload: LaundryDelivery;
         const eventId = text(object(claimed.item).id, 36, 'Evento');
         try {
           item = laundryItem(claimed.item);
-          payload = {event_id: item.id, chatId: item.whatsapp + '@c.us', kind: item.kind, text: 'Mobiliza · ' + (item.kind === 'pickup' ? 'Comprovante de retirada ' : 'Comprovante de ROL ') + item.protocol, file: {mimetype: 'application/pdf', filename: ('Mobiliza-' + item.protocol).replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 90) + '.pdf', data: await renderLaundryPdf(item)}};
+          payload = {event_id: item.id, chatId: item.whatsapp + '@c.us', kind: item.kind, text: 'Mobiliza · ' + (item.kind === 'pickup' ? 'Comprovante de retirada ' : 'Comprovante de ROL ') + item.protocol, file: {mimetype: 'application/pdf', filename: ('Mobiliza-' + item.protocol).replace(/[^a-zA-Z0-9._-]/g, '').slice(0, 90) + '.pdf', data: await measure('render_pdf',()=>renderLaundryPdf(item))}};
         } catch {
-          await rpc('mobiliza_laundry_settle', {p_event_id: eventId, p_status: 'failed', p_provider_id: null, p_error: 'Comprovante inválido antes do envio'}); failed++; continue;
+          await measure('settle',()=>rpc('mobiliza_laundry_settle', {p_event_id: eventId, p_status: 'failed', p_provider_id: null, p_error: 'Comprovante inválido antes do envio'})); failed++; continue;
         }
         let providerId: string | null = null;
-        try {providerId = text((await deps.deliver(payload)).provider_id, 300, 'Confirmação do provedor');} catch {
+        try {providerId = text((await measure('bridge',()=>deps.deliver(payload))).provider_id, 300, 'Confirmação do provedor');} catch {
           // Once delivery has started, timeout/error cannot prove that nothing was sent.
-          await rpc('mobiliza_laundry_settle', {p_event_id: item.id, p_status: 'uncertain', p_provider_id: null, p_error: 'Resultado do envio não confirmado'}); uncertain++; continue;
+          await measure('settle',()=>rpc('mobiliza_laundry_settle', {p_event_id: item.id, p_status: 'uncertain', p_provider_id: null, p_error: 'Resultado do envio não confirmado'})); uncertain++; continue;
         }
         // A failed persistence call must surface. A later authenticated receipt can reconcile it.
-        await rpc('mobiliza_laundry_settle', {p_event_id: item.id, p_status: 'sent', p_provider_id: providerId, p_error: null}); sent++;
+        const settled=await measure('settle',()=>rpc('mobiliza_laundry_settle', {p_event_id: item.id, p_status: 'sent', p_provider_id: providerId, p_error: null}));
+        // A completed RPC may report a different queue state. Do not retry delivery or
+        // count this as sent when the reservation has not been confirmed.
+        if(!settled||typeof settled!=='object'||(settled as JsonObject).status!=='sent'){uncertain++;break;}
+        sent++;
       }
       return {sent, uncertain, failed};
     },

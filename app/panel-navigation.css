@@ -1,0 +1,146 @@
+/* Internal navigation and controls. Each destination animates on arrival, including
+   full-document links. No navigation delay, overlay or stored page snapshot. */
+@media screen {
+  .executive-design {
+    --panel-ease: cubic-bezier(.17,.76,.32,1);
+    --panel-radius: 15px;
+    --panel-teal: #237775;
+    --panel-blue: #2a78d6;
+    --panel-warm: #c84608;
+    --panel-surface: linear-gradient(125deg, var(--hub-surface-2), var(--hub-surface) 80%);
+    --panel-shadow: inset 0 1px 0 #ffffff14, 0 10px 24px -18px #0b1b2938;
+  }
+  :root[data-theme=dark] .executive-design {
+    --panel-teal: #68c5c4;
+    --panel-blue: #82baf5;
+    --panel-warm: #ff9b63;
+    --panel-surface: linear-gradient(130deg, #202f47, #1b2a41 65%, #192138);
+    --panel-shadow: inset 0 1px 0 #ffffff08, 0 14px 26px -23px #08121a;
+  }
+  :root .executive-design .hub-compact-header {
+    height: 68px;
+    border-top: 0;
+    border-bottom: 1px solid var(--hub-line-soft);
+  }
+  .executive-design .hub-top-context {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-right: auto;
+    color: var(--hub-muted);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .executive-design .hub-top-context span::first-letter { text-transform: uppercase; }
+  .executive-design .hub-top-context svg { color: var(--hub-accent); }
+  .executive-design a.hub-top-context:hover { color: var(--hub-accent); }
+  :root .executive-design .hub-header-options { gap: 8px; }
+  :root .hub-workspace.executive-design .hub-header-options :is(.theme-toggle,.help-video-button,.hub-header-signout-icon,.admin-menu>summary),
+  :root .hub-workspace.executive-design .hub-compact-header .hub-mobile-navigation>summary {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    width: 44px;
+    height: 44px;
+    background: transparent;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    color: var(--hub-muted);
+    transition: color .18s, background .18s, border-color .18s;
+  }
+  :root .executive-design .hub-header-options :is(.theme-toggle,.help-video-button,.hub-header-signout-icon) svg { color: inherit; }
+  :root .hub-workspace.executive-design .hub-header-options :is(.theme-toggle,.help-video-button,.hub-header-signout-icon,.admin-menu>summary):is(:hover,:focus-visible),
+  :root .hub-workspace.executive-design .hub-header-options .admin-menu[open]>summary,
+  :root .hub-workspace.executive-design .hub-compact-header .hub-mobile-navigation[open]>summary {
+    color: var(--hub-accent-ink);
+    background: var(--hub-surface-2);
+    border-color: var(--hub-line);
+  }
+  .executive-design .hub-desktop-signout {
+    margin-inline-start: 4px;
+    padding-inline-start: 10px;
+    border-inline-start: 1px solid var(--hub-line);
+  }
+  .executive-design .hub-header-options .admin-menu { order: 1; }
+  .executive-design .hub-header-options .hub-desktop-signout { order: 2; }
+  .executive-design .hub-navigation-links {
+    gap: 3px;
+    color: #d3e0e6;
+  }
+  .executive-design .hub-nav-group {
+    padding: 22px 12px 7px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #94a9b9;
+    text-transform: uppercase;
+    letter-spacing: .14em;
+  }
+  .executive-design .hub-navigation-links :is(a,summary) {
+    font-size: 14px;
+    font-weight: 550;
+    line-height: 1.35;
+    border-radius: 11px;
+    min-height: 44px;
+    padding: 10px 11px;
+    gap: 12px;
+    transition: background .18s, color .18s, box-shadow .2s;
+  }
+  .executive-design .hub-navigation-links :is(a,summary) svg {
+    stroke-width: 1.8;
+    color: #94a9b9;
+    transition: color .18s, transform .18s;
+  }
+  .executive-design .hub-navigation-links details>div {
+    padding-left: 14px;
+    margin: 4px 0 4px 20px;
+    border-left: 1px solid #385867;
+  }
+  :root .executive-design .hub-navigation-links details>div a {
+    display: flex;
+    align-items: center;
+    color: #c8d4dc;
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  :root .executive-design .hub-navigation-links a.hub-nav-current {
+    color: white;
+    background: linear-gradient(100deg,#eb71352e,#eb71350c);
+    border-color: #eb713540;
+    box-shadow: inset 3px 0 #eb7135;
+  }
+  .executive-design .hub-navigation-links :is(.hub-nav-current,a:hover,summary:hover,details[open]>summary) svg { color: #ffa36d; }
+  :root .hub-workspace.executive-design .button {
+    border-radius: 11px;
+    transition: background-color .18s, border-color .18s, box-shadow .2s, translate .2s var(--panel-ease);
+  }
+  :root .hub-workspace.executive-design .button:not(.secondary,.danger,.ghost,.destructive,[aria-pressed],[disabled]) {
+    box-shadow: inset 0 1px 0 #ffffff26, 0 6px 16px -10px #eb71358c;
+  }
+  :root .executive-design :is(button,a,summary):focus-visible {
+    outline: 2px solid var(--hub-accent);
+    outline-offset: 3px;
+  }
+}
+@media screen and (max-width:760px) {
+  :root .executive-design .hub-compact-header { height: 62px; }
+  .executive-design .hub-top-context { display: none; }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .executive-design > :is(.app-content,.hub-compact-main) {
+    animation: panel-enter .34s var(--panel-ease);
+  }
+  .executive-design .hub-navigation-links details[open]>div,
+  .executive-design .admin-menu[open]>nav,
+  .executive-design .hub-mobile-navigation[open] .hub-mobile-menu {
+    animation: panel-enter .2s var(--panel-ease);
+  }
+  .executive-design .button:not(:disabled):active { translate: 0 1px; }
+  @media (hover:hover) {
+    .executive-design .button:not(:disabled):hover { translate: 0 -2px; }
+  }
+}
+@keyframes panel-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: none; }
+}

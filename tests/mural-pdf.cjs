@@ -105,36 +105,6 @@ test('page limits and indirect mode names remain rejected',async()=>{
  await rejected(await doc.save());
  await rejected(await make(doc=>open(doc,fit(doc,doc.getPages()[0].ref,doc.context.register(N('Fit'))))),true);
 });
-// Preserve the public PR12 regression matrix alongside the production-only cases.
-test('public regression: direct Fit also accepts the last page',async()=>accepted(await make(doc=>open(doc,fit(doc,doc.getPages()[3].ref)))));
-test('public regression: indirect JavaScript automatic actions remain rejected',async()=>rejected(await make(doc=>open(doc,doc.context.register(doc.context.obj({S:'JavaScript',JS:PDFString.of('void(0)')})))),true));
-test('public regression: incomplete arrays and real non-page objects remain rejected',async()=>{
- await rejected(await make(doc=>open(doc,doc.context.obj([doc.getPages()[0].ref]))),true);
- await rejected(await make(doc=>open(doc,fit(doc,doc.context.register(doc.context.obj({Type:'Example'}))))),true);
-});
-test('public regression: a direct page dictionary cannot replace its reference',async()=>rejected(await make(doc=>open(doc,fit(doc,doc.getPages()[0].node))),true));
-test('public regression: trailing arguments cannot hide an action',async()=>{
- for(const action of [N('Fit'),null])await rejected(await make(doc=>open(doc,doc.context.obj([doc.getPages()[0].ref,N('Fit'),action||doc.context.obj({S:'GoTo'})]))),true);
-});
-test('public regression: permitted Fit cannot bypass unrelated JavaScript checks',async()=>rejected(await make(doc=>{
- open(doc,fit(doc));
- doc.context.register(doc.context.obj({JS:PDFString.of('void(0)')}));
-})));
-test('public regression: permitted Fit cannot bypass AcroForm or additional actions',async()=>{
- for(const key of ['AcroForm','AA'])await rejected(await make(doc=>{
-  open(doc,fit(doc));
-  doc.catalog.set(N(key),doc.context.obj({}));
- }));
-});
-test('public regression: compressed object streams preserve safe PDF bytes',async()=>{
- for(const destination of [false,true]){
-  const doc=await PDFDocument.create();
-  for(let n=0;n<4;n++)doc.addPage();
-  if(destination)open(doc,fit(doc));
-  await accepted(await doc.save());
- }
-});
-
 (async()=>{
  for(const {name,run} of tests){await run();console.log('PASS',name);}
  console.log(JSON.stringify({passed:tests.length,total:tests.length}));

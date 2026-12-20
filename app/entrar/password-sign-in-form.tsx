@@ -1,17 +1,42 @@
 'use client';
 
-import {useRef, useState, type FormEvent} from 'react';
+import {useEffect, useRef, useState, type FormEvent} from 'react';
 
 const endpoint = '/api/password-session';
 const minimumPasswordLength = 12;
 const maximumPasswordBytes = 72;
 type SessionReply = {ok?: boolean; return_to?: string; password_change_required?: boolean; error?: string};
 
-export default function PasswordSignInForm({returnTo}: {returnTo: string}) {
+export default function PasswordSignInForm({returnTo, autoResume = true}: {returnTo: string; autoResume?: boolean}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [passwordChangeRequired, setPasswordChangeRequired] = useState(false);
   const submitting = useRef(false);
+  const editing = useRef(false);
+
+  useEffect(() => {
+    // A recovery link can be opened in a browser signed in to someone else's account.
+    if (!autoResume) return;
+    const controller = new AbortController();
+    async function resume() {
+      try {
+        const response = await fetch(endpoint, {
+          credentials: 'same-origin', cache: 'no-store', redirect: 'error', signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const status = await response.json() as {active?: unknown; return_to?: unknown} | null;
+        if (status?.active !== true) return;
+        const target = new URL(status.return_to === '/' ? '/' : returnTo, window.location.origin);
+        if (!controller.signal.aborted && !editing.current && !submitting.current && target.origin === window.location.origin) {
+          window.location.replace(target.href);
+        }
+      } catch {
+        // A failed background check must leave manual sign-in available.
+      }
+    }
+    void resume();
+    return () => controller.abort();
+  }, [returnTo, autoResume]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -62,7 +87,10 @@ export default function PasswordSignInForm({returnTo}: {returnTo: string}) {
       if (!response.ok) {
         if (response.status === 409 && result?.password_change_required === true) {
           setPasswordChangeRequired(true);
-          setError(typeof result.error === 'string' && result.error ? result.error : 'Crie uma nova senha para concluir o primeiro acesso.');
+          setError(typeof result.error === 'string' && result.error ? result.error : 'Crie uma nova senha para substituir a senha temporária.');
+        } else if (response.status === 409 && typeof result?.error === 'string') {
+          setPasswordChangeRequired(false);
+          setError(result.error);
         } else if (response.status === 401 && passwordChangeRequired) {
           setPasswordChangeRequired(false);
           setError('Entre novamente com sua senha atual.');
@@ -95,13 +123,13 @@ export default function PasswordSignInForm({returnTo}: {returnTo: string}) {
     }
   }
 
-  return <form method="post" action={endpoint} onSubmit={signIn} aria-busy={busy}>
+  return <form method="post" action={endpoint} onInput={() => {editing.current = true;}} onSubmit={signIn} aria-busy={busy}>
     <label className="field">
       <span>E-mail</span>
       <input type="email" name="email" autoComplete="username" autoCapitalize="none" required readOnly={passwordChangeRequired} disabled={busy}/>
     </label>
     <label className="field">
-      <span>{passwordChangeRequired ? 'Senha inicial' : 'Senha'}</span>
+      <span>{passwordChangeRequired ? 'Senha temporária' : 'Senha'}</span>
       <input type="password" name="password" autoComplete="current-password" required readOnly={passwordChangeRequired} disabled={busy}/>
     </label>
     {passwordChangeRequired && <>
@@ -109,7 +137,7 @@ export default function PasswordSignInForm({returnTo}: {returnTo: string}) {
         <span>Nova senha</span>
         <input type="password" name="new_password" autoComplete="new-password" minLength={minimumPasswordLength} required disabled={busy} aria-describedby="new-password-hint"/>
       </label>
-      <p id="new-password-hint" className="muted">Use pelo menos 12 caracteres e escolha uma senha diferente da inicial.</p>
+      <p id="new-password-hint" className="muted">Use pelo menos 12 caracteres e escolha uma senha diferente da temporária.</p>
       <label className="field">
         <span>Confirme a nova senha</span>
         <input type="password" name="confirm_password" autoComplete="new-password" minLength={minimumPasswordLength} required disabled={busy}/>

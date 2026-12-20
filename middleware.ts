@@ -18,7 +18,7 @@ export function middleware(request:NextRequest){
   // API responses are never meant to be framed elsewhere and always keep it.
   if(!page||frames.sameOriginOnly)response.headers.set('X-Frame-Options','SAMEORIGIN');
   // Pages only: file and photo API routes send their own stricter Content-Security-Policy.
-  if(page)response.headers.set('Content-Security-Policy',frames.contentSecurityPolicy);
+  if(page&&!path.startsWith('/lavanderia/controle/'))response.headers.set('Content-Security-Policy',frames.contentSecurityPolicy);
   return response;
 }
-export const config={matcher:['/','/hoje','/acesso','/equipe','/pessoas','/cadastros','/prestadores','/servicos-laudos','/solicitacoes','/canal/:path*','/formularios/:path*','/veiculos','/arquivados','/entregas','/ocupacao','/mobilizacoes','/ordens','/centrais','/equipamentos/:path*','/imoveis/:path*','/limpeza/:path*','/api/:path*','/configuracoes/:path*','/mapa/editor','/entrar','/hospedes','/gestao-a-vista','/whatsapp']};
+export const config={matcher:['/','/hoje','/acesso','/equipe','/pessoas','/cadastros','/prestadores','/servicos-laudos','/solicitacoes','/canal/:path*','/formularios/:path*','/veiculos','/arquivados','/entregas','/ocupacao','/mobilizacoes','/ordens','/centrais','/equipamentos/:path*','/imoveis/:path*','/limpeza/:path*','/lavanderia/:path*','/api/:path*','/configuracoes/:path*','/mapa/editor','/entrar','/hospedes','/gestao-a-vista','/whatsapp']};

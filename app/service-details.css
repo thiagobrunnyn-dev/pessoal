@@ -1,0 +1,197 @@
+/* Operational details, including the service dialogs and city picker mounted on body. */
+@media screen {
+  :root[data-theme] :is(.hub-workspace,.service-dialog,.people-city-popup,.cleaning-shell,.tech-register,.modal) {
+    --detail-link:#23659e;
+    --detail-ok:#1b7069;
+    --detail-alert:#a73532;
+  }
+  :root[data-theme=dark] :is(.hub-workspace,.service-dialog,.people-city-popup,.cleaning-shell,.tech-register,.modal) {
+    --detail-link:#8ac7ff;
+    --detail-ok:#6cddd2;
+    --detail-alert:#ffabb2;
+  }
+
+  /* Laudos, prestadores e ficha de campo */
+  :root[data-theme] .service-dialog .service-dialog-heading {
+    align-items:flex-start; padding-bottom:15px; margin-bottom:16px;
+    border-bottom:1px solid var(--hub-line); overflow-wrap:anywhere;
+  }
+  :root[data-theme] .service-dialog-heading > :is(div,h2) { min-width:0; }
+  :root[data-theme] .service-dialog-heading > button { flex:none; min-width:44px; }
+  :root[data-theme] .service-dialog .service-dialog-heading h2 {
+    color:var(--hub-ink); font:750 clamp(21px,2vw,25px)/1.25 Manrope,var(--font-sans); letter-spacing:-.035em;
+  }
+  :root[data-theme] .service-dialog :is(.muted,.service-record-values dt),
+  :root[data-theme] .app-content .service-record-values dt { color:var(--hub-muted); line-height:1.5; }
+  :root[data-theme] .service-dialog :is(.muted a,summary),
+  :root[data-theme] .service-shell .service-fields > h3 { color:var(--detail-link); text-underline-offset:3px; }
+  :root[data-theme] .service-dialog :is(.service-scope,.service-attachments),
+  :root[data-theme] .app-content .service-shell form.service-fields > fieldset {
+    min-width:0; padding:clamp(12px,1.35vw,17px);
+    background:color-mix(in srgb,var(--detail-link) 5%,var(--hub-surface));
+    border:1px solid color-mix(in srgb,var(--detail-link) 28%,var(--hub-line)); border-radius:12px;
+  }
+  :root[data-theme] .service-dialog .service-scope { padding-block:3px; }
+  :root[data-theme] .service-dialog .service-attachments { margin-top:0; }
+  :root[data-theme] .service-dialog :is(.service-attachments h3,.service-file-list h3) {
+    color:var(--hub-ink); font:700 17px/1.35 Manrope,var(--font-sans); margin:0 0 8px;
+  }
+  :root[data-theme] .service-dialog .service-attachments :is(.muted,ul) {
+    font-size:14px; margin:8px 0; overflow-wrap:anywhere;
+  }
+  :root[data-theme] .service-dialog .service-attachments ul:empty { margin:0; }
+  :root[data-theme] .service-dialog .service-attachments .form-actions { margin-block:14px; gap:8px; flex-wrap:wrap; }
+  :root[data-theme] .service-dialog .service-attachments .button { flex:1 1 auto; }
+  :root[data-theme] .service-dialog .button { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
+  :root[data-theme] .service-dialog .service-fields > .button + .field { margin-top:16px; }
+  :root[data-theme] .service-dialog .service-report-review {
+    background:var(--hub-surface); color:var(--hub-ink); border-inline-start:3px solid var(--detail-link);
+    border-radius:8px; padding:6px 14px; margin-top:12px; font-size:14px;
+  }
+  :root[data-theme] .service-dialog .service-state-grid { gap:6px; padding-block:12px; }
+  :root[data-theme] .service-dialog .service-state-grid label.confirm,
+  :root[data-theme] .cleaning-shell .clean-choice label {
+    min-height:44px; border-radius:9px; padding:9px 11px; border:1px solid var(--hub-line);
+    color:var(--hub-ink); background:var(--hub-surface); cursor:pointer;
+  }
+  :root[data-theme] .service-dialog .service-state-grid label:has(input:checked) {
+    border-color:var(--hub-accent-line); background:var(--hub-accent-soft); color:var(--hub-accent-ink);
+  }
+  :root[data-theme] :is(.service-dialog,.app-content .service-shell) .service-record-values {
+    padding:14px; border:1px solid var(--hub-line); border-radius:11px;
+    background:color-mix(in srgb,var(--hub-surface-2) 60%,var(--hub-surface)); gap:14px;
+  }
+  :root[data-theme] :is(.service-dialog,.app-content .service-shell) .service-record-values dd {
+    color:var(--hub-ink); font-weight:650; font-variant-numeric:tabular-nums;
+  }
+  :root[data-theme] .app-content .service-shell .panel.service-current { border-inline-start:3px solid var(--hub-accent); }
+
+  /* Programação do aparelho, rotina e visita técnica */
+  :root[data-theme] .app-content .detail-grid .next-date strong {
+    color:var(--detail-link); letter-spacing:-.04em; font-variant-numeric:tabular-nums;
+  }
+  :root[data-theme] .app-content .detail-grid :is(.routine-summary,.date-grid) { padding:15px; border:1px solid var(--hub-line); border-radius:11px; }
+  :root[data-theme] .app-content .detail-grid .date-grid { background:var(--hub-surface-2); }
+  :root[data-theme] .app-content .detail-grid :is(.date-grid span,.specs dt,.next-date span) { color:var(--hub-muted); }
+  :root[data-theme] :is(.detail-grid .specs dd,.clean-qr-preview > div,.form-equipment > div,.history-heading > div,.routine-item label) {
+    min-width:0; overflow-wrap:anywhere;
+  }
+  :root[data-theme] :is(.app-content,.modal,.tech-register) :is(.identification-field,.routine-item,.form-equipment,.visit-status,.equipment-public-setting) {
+    min-width:0; background:var(--hub-surface-2); color:var(--hub-ink);
+    border:1px solid var(--hub-line); border-radius:11px;
+  }
+  :root[data-theme] :is(.app-content,.modal,.tech-register) .form-equipment svg { color:var(--detail-link); flex:none; }
+  :root[data-theme] .app-content .equipment-public-setting { padding:2px 14px; margin-block:14px; }
+  :root[data-theme] :is(.equipment-public-setting,.optional-identification,.equipment-changes,.service-dialog details,.person-private,.tech-shell .clean-inset) > summary {
+    padding-block:11px; color:var(--detail-link); font-weight:650; line-height:1.5; overflow-wrap:anywhere;
+  }
+  :root[data-theme] :is(.app-content,.modal,.tech-register) :is(.routine-calendar,.equipment-edit-destination,.visit-code) {
+    border:1px solid var(--hub-accent-line); background:var(--hub-accent-soft); color:var(--hub-ink); border-radius:10px;
+  }
+  :root[data-theme] :is(.visit-manager,.tech-shell,.cleaning-shell) .visit-code > span { color:var(--hub-accent-ink); }
+  :root[data-theme] :is(.visit-manager,.tech-shell,.cleaning-shell) .visit-code > strong {
+    color:var(--hub-ink); overflow-wrap:anywhere; max-width:100%; line-height:1.4;
+  }
+  :root[data-theme] :is(.routine-item,.clean-selected) select {
+    min-height:44px; min-width:0; color:var(--hub-ink); background-color:var(--hub-surface);
+    border:1px solid var(--control-border,var(--hub-line)); border-radius:9px;
+  }
+  :root[data-theme] .app-content .work-orders-shell .work-order-pending {
+    background:var(--hub-accent-soft); border:1px solid var(--hub-accent-line);
+    border-inline-start:3px solid var(--hub-accent); box-shadow:none; color:var(--hub-ink);
+  }
+  :root[data-theme] .app-content .work-orders-shell:not(.people-shell) .handover-details { padding:14px; border:1px solid var(--hub-line); }
+  :root[data-theme] .app-content .work-orders-shell:not(.people-shell) .handover-details dt { color:var(--hub-muted); }
+
+  /* Histórico, evidências e opções dos checklists */
+  :root[data-theme] :is(.service-dialog,.app-content .work-orders-shell,.app-content .equipment-changes,.app-content .history,.cleaning-shell,.tech-shell) .history-item:not(.test-record),
+  :root[data-theme] .app-content .vehicle-history .vehicle-history-event,
+  :root[data-theme] .cleaning-shell :is(.clean-check-row,.clean-catalog-row) {
+    border:1px solid var(--hub-line); border-radius:11px; color:var(--hub-ink);
+    background:color-mix(in srgb,var(--hub-surface-2) 60%,var(--hub-surface));
+    padding:clamp(12px,1.4vw,18px); margin-top:12px; overflow-wrap:anywhere;
+  }
+  :root[data-theme] :is(.app-content,.tech-shell) :is(.record-meta,.history-heading p,.service-person small,.acceptance-status small,.visit-status small,.form-equipment p,.location-status) {
+    color:var(--hub-muted);
+  }
+  :root[data-theme] .app-content .history-item:not(.test-record) .timeline-icon {
+    color:var(--detail-ok); background:color-mix(in srgb,var(--detail-ok) 12%,var(--hub-surface));
+  }
+  :root[data-theme] .app-content .service-people { gap:14px; border-color:var(--hub-line); }
+  :root[data-theme] .app-content .service-people .service-person-placeholder { color:var(--hub-accent-ink); background:var(--hub-accent-soft); }
+  :root[data-theme] :is(.app-content,.modal,.tech-shell) .selected-photos { flex-wrap:wrap; }
+  :root[data-theme] :is(.app-content,.modal,.tech-shell) .selected-photos button { min-width:32px; min-height:32px; align-items:center; justify-content:center; }
+  :root[data-theme] .cleaning-shell :is(.clean-selected > div,.clean-catalog-row > *) { min-width:0; }
+  :root[data-theme] .cleaning-shell .clean-choice { gap:8px; }
+  :root[data-theme] .cleaning-shell .clean-choice label:has(input:checked) {
+    --choice:var(--detail-link);
+    border-color:var(--choice); background:color-mix(in srgb,var(--choice) 10%,var(--hub-surface));
+    color:var(--choice); font-weight:700;
+  }
+  :root[data-theme] .cleaning-shell .clean-choice label:has(input[value=done]:checked) { --choice:var(--detail-ok); }
+  :root[data-theme] .cleaning-shell .clean-choice label:has(input[value=pending]:checked) { --choice:var(--hub-accent-ink); }
+  :root[data-theme] .cleaning-shell .clean-choice label input { accent-color:var(--choice,var(--hub-accent)); }
+  :root[data-theme] .cleaning-shell .clean-evidence {
+    border-left:3px solid var(--detail-link); background:var(--hub-surface); color:var(--hub-ink);
+  }
+  :root[data-theme] .cleaning-shell .clean-qr-preview > img { background:#fff; border-radius:10px; max-width:100%; height:auto; }
+
+  /* Cadastros, vínculos e histórico do veículo */
+  :root[data-theme] .app-content :is(.person-form,.vehicle-form,.vehicle-history,.work-orders-shell > .panel:has(> form)) > .section-heading {
+    border-bottom:1px solid var(--hub-line); padding-bottom:14px; gap:10px; min-width:0;
+  }
+  :root[data-theme] .app-content :is(.person-form,.vehicle-form,.vehicle-history) .section-heading h2 { overflow-wrap:anywhere; }
+  :root[data-theme] .app-content :is(.person-assignment,.person-private,.person-photo) {
+    min-width:0; padding:14px; border-radius:11px; border:1px solid var(--hub-line);
+    background:color-mix(in srgb,var(--hub-surface-2) 60%,var(--hub-surface)); color:var(--hub-ink);
+  }
+  :root[data-theme] .app-content .person-private { padding-block:2px; }
+  :root[data-theme] .app-content .person-form :is(.person-photo-help,.person-assignment > small) { color:var(--hub-muted); }
+  :root[data-theme] .app-content .people-completeness { border-radius:9px; padding-inline:12px; }
+  :root[data-theme] .app-content :is(.people-card-menu,.people-view-menu) > :is(summary,nav) {
+    background:var(--hub-surface-2); color:var(--hub-ink); border:1px solid var(--hub-line); border-radius:10px;
+  }
+  :root[data-theme] .app-content :is(.people-card-menu,.people-view-menu) > nav {
+    max-width:calc(100vw - 54px); box-shadow:0 13px 36px -12px #020c1c73;
+  }
+  :root[data-theme] .app-content :is(.people-card-menu,.people-view-menu) > nav > :is(button,a) { color:var(--hub-ink); background:transparent; }
+  :root[data-theme] .app-content :is(.people-card-menu,.people-view-menu) > nav > :is(button,a):is(:hover,:focus-visible,[aria-current]) {
+    background:var(--hub-accent-soft); color:var(--hub-accent-ink);
+  }
+  :root[data-theme] .app-content .people-card-menu > nav > button.people-remove { color:var(--detail-alert); }
+  :root[data-theme] .app-content .people-city-input[data-slot=input-group],
+  :root[data-theme] .people-city-popup {
+    background:var(--hub-surface); border:1px solid var(--control-border,var(--hub-line)); color:var(--hub-ink); border-radius:10px;
+  }
+  :root[data-theme] .app-content .people-city-input :is(input,button) { color:var(--hub-ink); }
+  :root[data-theme] .app-content .people-city-input:focus-within { outline:2px solid var(--detail-link); }
+  :root[data-theme] .people-city-popup [data-slot=combobox-item][data-highlighted] { background:var(--hub-accent-soft); color:var(--hub-accent-ink); }
+  :root[data-theme] .people-city-popup .people-city-source { color:var(--hub-muted); border-color:var(--hub-line); }
+  :root[data-theme] .app-content .vehicle-history-event dl > div { background:var(--hub-surface); border-radius:9px; padding:12px; }
+  :root[data-theme] .app-content .vehicle-history-event dt { color:var(--detail-link); }
+
+  /* A conta e seus controles continuam juntos em telas estreitas. */
+  :root[data-theme] .app-content .tech-shell:has(#password-members-title) { max-width:1100px; }
+  :root[data-theme] .app-content .tech-shell :is(.section-heading h1,#password-members-title,#create-password-member-title) {
+    font-family:Manrope,var(--font-sans); color:var(--hub-ink); letter-spacing:-.035em; line-height:1.25;
+  }
+  :root[data-theme] .app-content .tech-shell :is(.section-heading h1,.clean-inset,.history-item) { min-width:0; overflow-wrap:anywhere; }
+  :root[data-theme] .app-content .tech-shell .clean-inset .form-actions { flex-wrap:wrap; gap:9px; }
+  :root[data-theme] .app-content .tech-shell .clean-inset .form-actions .button {
+    min-height:44px; min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  }
+}
+
+@media screen and (max-width:690px) {
+  :root[data-theme] :is(.cleaning-shell,.app-content .work-orders-shell,.tech-shell) :is(.form-actions,.section-heading,.service-people) { flex-wrap:wrap; gap:10px; }
+  :root[data-theme] :is(.cleaning-shell,.app-content .work-orders-shell,.tech-shell) .button {
+    max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  }
+  :root[data-theme] .app-content .tech-shell .clean-inset .form-actions .button { flex:1 1 100%; }
+  :root[data-theme] .cleaning-shell .clean-choice label { flex:1 1 auto; justify-content:center; }
+  :root[data-theme] .cleaning-shell .clean-selected select { font-size:16px; }
+  :root[data-theme] .app-content .work-orders-shell:not(.people-shell) .handover-details { grid-template-columns:minmax(0,1fr); }
+  :root[data-theme] .app-content .tech-shell :is(.clean-inset,.history-item:not(.test-record)) { padding:12px; }
+  :root[data-theme] .service-dialog .service-attachments .form-actions .button { flex:auto; }
+  :root[data-theme] .service-dialog .service-dialog-heading { gap:10px; }
+}

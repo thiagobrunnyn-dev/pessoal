@@ -28,9 +28,21 @@ export async function todayData(owner:string,filters:TodayFilters={}){
  for(const m of (mobilizations as Row[]).slice(0,500))tasks.push({key:key('mobilization',m.id),type:'mobilization',id:m.id,routine:'',title:'Preparação de '+(m.housing_type==='lodging'?'alojamento':'república'),property:m.property_name,detail:m.handover_id?'Conferir vínculo de entrega':({new:'Nova mobilização',survey:'Levantamento',preparation:'Em preparação',inspection:'Em vistoria'} as Record<string,string>)[m.stage]||'Preparação',due:m.due_on||null,responsible:m.responsible||'',href:'/mobilizacoes?id='+m.id});
  const active=tasks.filter(t=>!t.completed);for(const t of tasks)t.state=t.completed?'declared':!t.due?'unplanned':t.due<today?'overdue':t.due===today?'today':'upcoming';
  const reviews:Row[]=(queue as Row[]).slice(0,500).map(r=>({...r,key:'review:'+r.review_type+':'+r.id,type:r.review_type==='maintenance'?'air':r.review_type==='cleaning_record'?'cleaning':'order',property:r.property_name,state:'review',due:null,detail:r.reviewed_at&&Number(r.source_revision)!==Number(r.revision)?'Conferência desatualizada':r.decision==='changes_requested'?'Ajustes solicitados':'Conclusão declarada · sem aprovação',evidencePending:!!r.evidence_missing||r.evidence==='pending'||r.review_type==='work_order'&&!r.photos||r.review_type==='maintenance'&&r.photos<2}));
- const view=['today','overdue','upcoming','unplanned','review','all'].includes(filters.view||'')?filters.view!:'today';const source=['air','cleaning','order','mobilization'].includes(filters.source||'')?filters.source!:'';const responsible=(filters.responsible||'').slice(0,120),search=(filters.search||'').trim().slice(0,100).toLocaleLowerCase();
+ const types=['air','cleaning','order','mobilization'];
+ const summarize=(rows:Row[],checks:Row[])=>({
+   overdue:rows.filter(t=>t.state==='overdue').length,
+   today:rows.filter(t=>t.state==='today').length,
+   unplanned:rows.filter(t=>t.state==='unplanned').length,
+   review:checks.length,
+ });
+ // Use the same authorized snapshot as the counters, before filtering or paging.
+ const summary=truncated?null:summarize(active,reviews);
+ const summaryByArea=truncated?null:Object.fromEntries(types.map(type=>[
+   type,summarize(active.filter(t=>t.type===type),reviews.filter(t=>t.type===type)),
+ ]));
+ const view=['today','overdue','upcoming','unplanned','review','all'].includes(filters.view||'')?filters.view!:'today';const source=types.includes(filters.source||'')?filters.source!:'';const responsible=(filters.responsible||'').slice(0,120),search=(filters.search||'').trim().slice(0,100).toLocaleLowerCase();
  const eligible=view==='review'?reviews:tasks.filter(t=>view==='all'?true:view==='today'?(t.state==='today'||t.state==='overdue'||t.state==='declared'&&t.completedOn===today):t.state===view);
  const matches=eligible.filter(t=>(!source||t.type===source)&&(!responsible?true:responsible==='__unassigned__'?!t.responsible:t.responsible===responsible)&&(!search||[t.title,t.property,t.detail,t.responsible].join(' ').toLocaleLowerCase().includes(search))).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.title.localeCompare(b.title));
  const offset=Math.max(0,Math.min(5000,Number.isSafeInteger(filters.offset)?filters.offset!:0)),page=matches.slice(offset,offset+40);
- return {today,asOf:new Date().toISOString(),tasks:page,total:truncated?null:matches.length,nextOffset:offset+40<matches.length?offset+40:null,truncated,summary:truncated?null:{overdue:active.filter(t=>t.state==='overdue').length,today:active.filter(t=>t.state==='today').length,unplanned:active.filter(t=>t.state==='unplanned').length,review:reviews.length},responsibles:[...new Set([...tasks,...reviews].map(t=>t.responsible).filter(Boolean))].sort(),filters:{view,source,responsible,search},planningNote:'Limpeza usa próxima previsão manual. OS e mobilizações sem prazo informado não são marcadas como atrasadas. Conferência não altera o calendário das centrais.'};
+ return {today,asOf:new Date().toISOString(),tasks:page,total:truncated?null:matches.length,nextOffset:offset+40<matches.length?offset+40:null,truncated,summary,summaryByArea,responsibles:[...new Set([...tasks,...reviews].map(t=>t.responsible).filter(Boolean))].sort(),filters:{view,source,responsible,search},planningNote:'Limpeza usa próxima previsão manual. OS e mobilizações sem prazo informado não são marcadas como atrasadas. Conferência não altera o calendário das centrais.'};
 }

@@ -2,7 +2,7 @@ import {RequestError} from './http-security';
 import {boundedResponse} from './n8n-service';
 
 const FUNCTIONS = ['mobiliza_omie_claim', 'mobiliza_omie_complete', 'mobiliza_laundry_claim',
-  'mobiliza_laundry_settle', 'mobiliza_laundry_receipt', 'mobiliza_request_receipt'];
+  'mobiliza_laundry_settle', 'mobiliza_laundry_receipt', 'mobiliza_request_receipt', 'mobiliza_integration_health'];
 
 /** Fixed RPCs only. No table proxy, caller-supplied URL, SQL, schema or service key. */
 export function createN8nSupabaseRpc(config: () => {origin?: string; key?: string}, transport: typeof fetch = fetch) {

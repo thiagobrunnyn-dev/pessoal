@@ -1,9 +1,11 @@
+import {createCatalogEntry} from '../../../lib/catalog-creation';
 import {createProperty} from '../../../lib/property-create';
 import {belemToday} from '../../../lib/dashboard-period';
 import {applyCorrection,businessSnapshot,correctionRow} from '../../../lib/corrections';
 import {checklistSnapshot} from '../../../lib/checklist';
 import {controlData} from '../../../lib/control-data';
 import {editEquipment} from '../../../lib/equipment-edit';
+import {saveMaintenanceLabel} from '../../../lib/maintenance-label-record';
 import {privateRecordLocations} from '../../../lib/service-location';
 import {getOperator,recheckOperator,operatorGuard} from '../../../lib/app-access';
 import {boundedForm,RequestError} from '../../../lib/http-security';
@@ -22,18 +24,22 @@ export async function POST(request:Request){
  if(Number(request.headers.get('content-length')||0)>25*1024*1024)return reply({error:'Envie até 6 fotos de até 4 MB cada.'},413);
  const form=await boundedForm(request,25*1024*1024),action=clean(form.get('action')),now=new Date().toISOString();await recheckOperator(user);const auth=operatorGuard(user);
  if(action==='edit_equipment')return reply(await editEquipment(form,user));
+ if(action==='maintenance_label')return reply(await saveMaintenanceLabel(form,user));
  if(action==='property')return reply(await createProperty(user,form));
  if(action==='equipment'){
  const propertyId=clean(form.get('property_id')),name=clean(form.get('name'),100),location=clean(form.get('location'),120),baseline=clean(form.get('baseline_date'),40)||null;
  const property=await first('SELECT * FROM properties WHERE id=? AND owner_id=?',propertyId,user.ownerId);if(!property)return reply({error:'Selecione um imóvel cadastrado.'},400);
  if(!name||!location)return reply({error:'Informe identificação e ambiente do equipamento.'},400);
  if(baseline&&(!validDate(baseline)||baseline>belemToday()))return reply({error:'A última limpeza deve ser uma data válida, hoje ou anterior.'},400);
- const checklist=clean(form.get('checklist'),4000).split('\n').map(s=>s.trim()).filter(Boolean).slice(0,20);const id=crypto.randomUUID();
- const labelPhoto=await readIdentificationPhoto(form);let labelKey:string|null=null;
- if(labelPhoto){labelKey=`identification/${user.ownerId}/${id}/${crypto.randomUUID()}`;await bucket().put(labelKey,labelPhoto.bytes,{httpMetadata:{contentType:labelPhoto.type,cacheControl:'private, no-store'}});uploaded.push(labelKey);}
- const created=await db().batch([
- db().prepare('INSERT INTO equipment (id,owner_id,property_id,name,location,brand_model,serial,baseline_date,checklist,created_at,identification_photo_key,identification_photo_type,identification_photo_size,identification_photo_created_at,public_history_enabled) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,0 WHERE '+auth.sql+' AND EXISTS(SELECT 1 FROM properties WHERE id=? AND owner_id=? AND revision=?)').bind(id,user.ownerId,propertyId,name,location,clean(form.get('brand_model'),150),clean(form.get('serial'),100),baseline,JSON.stringify(checklist),now,labelKey,labelPhoto?.type??null,labelPhoto?.size??null,labelPhoto?now:null,...auth.args,propertyId,user.ownerId,property.revision),
- db().prepare('INSERT INTO maintenance_schedule (equipment_id,owner_id,equipment_name,property_name,address,location,last_service_date,due_date,alert_date,interval_days,alert_days_before,cycle_id,updated_at) SELECT ?,?,?,?,?,?,?,?,?,90,5,?,? WHERE EXISTS(SELECT 1 FROM equipment WHERE id=? AND owner_id=?)').bind(id,user.ownerId,name,property.name,property.address,location,baseline,baseline?addDays(baseline,90):null,baseline?addDays(baseline,85):null,baseline?'baseline:'+id+':'+baseline:null,now,id,user.ownerId)]);if(!created[0].meta.changes){await recheckOperator(user);throw new RequestError('O imóvel foi alterado. Atualize a lista e confira antes de salvar.',409);}uploaded=[];return reply({id});
+ const checklist=clean(form.get('checklist'),4000).split('\n').map(s=>s.trim()).filter(Boolean).slice(0,20);
+ const labelPhoto=await readIdentificationPhoto(form);
+ const model=clean(form.get('brand_model'),150),serial=clean(form.get('serial'),100);
+ return reply(await createCatalogEntry({
+   operator:user,form,kind:'equipment',property,values:{name,location,model,serial,baseline,checklist},photo:labelPhoto,
+ },(id,guard,labelKey)=>[
+ db().prepare('INSERT INTO equipment (id,owner_id,property_id,name,location,brand_model,serial,baseline_date,checklist,created_at,identification_photo_key,identification_photo_type,identification_photo_size,identification_photo_created_at,public_history_enabled) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,0 WHERE '+guard.sql).bind(id,user.ownerId,propertyId,name,location,model,serial,baseline,JSON.stringify(checklist),now,labelKey,labelPhoto?.type??null,labelPhoto?.size??null,labelPhoto?now:null,...guard.args),
+ db().prepare('INSERT INTO maintenance_schedule (equipment_id,owner_id,equipment_name,property_name,address,location,last_service_date,due_date,alert_date,interval_days,alert_days_before,cycle_id,updated_at) SELECT ?,?,?,?,?,?,?,?,?,90,5,?,? WHERE EXISTS(SELECT 1 FROM equipment WHERE id=? AND owner_id=?)').bind(id,user.ownerId,name,property.name,property.address,location,baseline,baseline?addDays(baseline,90):null,baseline?addDays(baseline,85):null,baseline?'baseline:'+id+':'+baseline:null,now,id,user.ownerId)
+ ]));
  }
  if(action==='identification_photo'){
  const equipmentId=clean(form.get('equipment_id'));

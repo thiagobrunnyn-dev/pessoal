@@ -27,7 +27,7 @@ export type OccupancyStay = {
 };
 export type OccupancyPerson = {id: string; display_name: string; job_title: string; revision: number; name_pending?: boolean};
 export type OccupancyDetail = {
-  property: OccupancyPropertySummary; rooms: OccupancyRoom[]; historical_rooms: OccupancyRoom[];
+  property: OccupancyPropertySummary & {scope_version:number}; rooms: OccupancyRoom[]; historical_rooms: OccupancyRoom[];
   stays: OccupancyStay[]; people: OccupancyPerson[]; truncated: boolean; today: string;
 };
 export function occupancyMetrics(rooms: Pick<OccupancyRoom,'capacity'|'capacity_confirmed'|'occupied_count'>[]): OccupancyMetrics {

@@ -1,0 +1,167 @@
+/* Cards de volume da hospedagem. A ficha e a impressão conservam os resumos originais. */
+@media print {
+  .housing-sparks, .ac-sparks { display:none !important; }
+}
+@media screen {
+  .hs-print { display:none; }
+  :root .ac-sparks + .stats { display:none !important; }
+  .ac-sparks, :root .housing-sparks.hs-today { margin-bottom:18px; }
+  .housing-sparks .hs-areas {
+    display:flex; flex-wrap:wrap; gap:4px 12px; color:var(--hs-muted);
+    font-size:12px; line-height:1.55; font-weight:600;
+  }
+  .housing-sparks .hs-areas span::before {
+    display:inline-block; content:""; width:6px; height:6px; border-radius:50%;
+    margin:0 6px 2px 0; background:var(--hs-blue);
+  }
+  :root .housing-sparks .hs-card button.hs-action {
+    position:static; display:flex; align-items:center; justify-content:space-between;
+    gap:4px; appearance:none; transform:none; cursor:pointer; text-align:left;
+    width:100%; min-height:36px; margin:auto 0 0; padding:8px 0 0;
+    border:0; border-top:1px solid var(--hs-border); border-radius:0;
+    background:transparent; box-shadow:none; color:var(--hs-ink); font-weight:650;
+  }
+  :root .housing-sparks button.hs-action::after {
+    position:absolute; content:""; inset:0; z-index:1; border-radius:13px;
+  }
+  :root .housing-sparks button.hs-action[aria-pressed=true]::after {
+    box-shadow:inset 0 0 0 1.5px var(--hs-ink);
+    background:color-mix(in srgb,var(--hs-ink) 5%,transparent);
+  }
+  :root .housing-sparks button.hs-action:focus-visible::after {
+    outline:2px solid var(--hs-ink); outline-offset:3px;
+  }
+  .hs-today .hs-plot { z-index:2; }
+  :root .housing-sparks {
+    --hs-blue:var(--panel-blue,#215fa5);
+    --hs-warm:var(--panel-warm,#b7470d);
+    --hs-teal:var(--panel-teal,#177c75);
+    --hs-surface:var(--hub-surface,#fff);
+    --hs-border:var(--hub-line,#d2dee1);
+    --hs-text:var(--hub-ink,#173443);
+    --hs-muted:var(--hub-muted,#45616e);
+    width:100%; min-width:0; grid-column:1/-1; margin:18px 0 0; text-align:left;
+    container:housing-stats / inline-size;
+    color:var(--hs-text); font-variant-numeric:tabular-nums;
+  }
+  :root[data-theme=dark] .housing-sparks {
+    --hs-blue:var(--panel-blue,#72bcff);
+    --hs-warm:var(--panel-warm,#ff995c);
+    --hs-teal:var(--panel-teal,#66d2cb);
+    --hs-surface:var(--hub-surface,#0b192b);
+    --hs-border:var(--hub-line,#203754);
+    --hs-text:var(--hub-ink,#edf5ff);
+    --hs-muted:var(--hub-muted,#aec2d9);
+  }
+  .housing-sparks, .housing-sparks * { box-sizing:border-box; }
+  .housing-sparks .hs-toolbar {
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+    gap:12px; margin:0 0 12px;
+  }
+  .housing-sparks .hs-title { flex:1 1 290px; }
+  :root .housing-sparks .hs-toolbar h3 {
+    font:750 16px/1.35 Manrope,var(--font-sans,sans-serif); margin:0;
+    color:var(--hs-text); letter-spacing:-.02em; text-transform:none;
+  }
+  :root .housing-sparks .hs-title p, :root .housing-sparks p.hs-note {
+    color:var(--hs-muted); font-size:12.5px; line-height:1.5; margin:3px 0 0;
+  }
+  :root .housing-sparks p.hs-note { margin-top:10px; }
+  .housing-sparks .hs-modes {
+    display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px;
+    border:1px solid var(--hs-border); border-radius:11px; padding:3px; background:var(--hs-surface);
+  }
+  :root .housing-sparks .hs-modes button {
+    appearance:none; margin:0; border:1px solid transparent; border-radius:8px;
+    background:transparent; box-shadow:none; padding:5px 12px; min-height:36px;
+    color:var(--hs-muted); font:650 13px/1.3 var(--font-sans,sans-serif); cursor:pointer;
+    text-transform:none; letter-spacing:normal; white-space:normal;
+  }
+  :root .housing-sparks .hs-modes button:hover { color:var(--hs-text); background:color-mix(in srgb,var(--hs-blue) 7%,transparent); }
+  :root .housing-sparks .hs-modes button[aria-pressed=true] {
+    color:var(--hs-blue); background:color-mix(in srgb,currentColor 12%,var(--hs-surface));
+    border-color:color-mix(in srgb,currentColor 32%,var(--hs-border));
+  }
+  .housing-sparks .hs-grid {
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(10px,1.25cqi,16px);
+  }
+  :root .housing-sparks .hs-card {
+    --hs-ink:var(--hs-blue);
+    display:flex; flex-direction:column; align-items:stretch; min-width:0; gap:7px;
+    position:relative; margin:0; padding:clamp(13px,1.6cqi,20px); border:1px solid var(--hs-border); border-radius:13px;
+    color:var(--hs-ink); overflow-wrap:anywhere;
+    background:radial-gradient(ellipse at 17% 110%,color-mix(in srgb,var(--hs-ink) 10%,transparent),transparent 69%),var(--hs-surface);
+    box-shadow:0 6px 16px -12px #00162e24;
+  }
+  :root .housing-sparks .hs-card[data-tone=orange] { --hs-ink:var(--hs-warm); }
+  :root .housing-sparks .hs-card[data-tone=teal] { --hs-ink:var(--hs-teal); }
+  .housing-sparks .hs-card::before {
+    position:absolute; content:""; height:1px; inset:0 18% auto; pointer-events:none;
+    background:linear-gradient(90deg,transparent,var(--hs-ink),transparent); opacity:.7;
+  }
+  .housing-sparks .hs-heading { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+  :root .housing-sparks .hs-heading svg { flex:none; color:var(--hs-ink); }
+  :root .housing-sparks .hs-label {
+    font:750 14px/1.35 var(--font-sans,sans-serif); color:var(--hs-text); letter-spacing:-.01em;
+  }
+  .housing-sparks .hs-row { display:flex; align-items:center; flex-wrap:wrap; gap:4px clamp(10px,1.3cqi,18px); }
+  :root .housing-sparks .hs-number {
+    color:var(--hs-ink); font:780 clamp(26px,3.2cqi,35px)/1.1 Manrope,var(--font-sans,sans-serif);
+    letter-spacing:-.035em; font-variant-numeric:tabular-nums;
+  }
+  :root .housing-sparks .hs-number[data-long=true] { font-size:clamp(16px,1.8cqi,20px); letter-spacing:-.02em; }
+  :root[data-theme=dark] .housing-sparks .hs-number { text-shadow:0 0 14px color-mix(in srgb,currentColor 30%,transparent); }
+  .housing-sparks .hs-plot { position:relative; flex:1 1 68px; margin-inline:3px; height:44px; min-width:0; }
+  .housing-sparks .hs-line { display:block; width:100%; height:100%; overflow:visible; color:var(--hs-ink); }
+  :root[data-theme=dark] .housing-sparks .hs-line { filter:drop-shadow(0 0 3px currentColor); }
+  :root .housing-sparks .hs-plot input[type=range] {
+    appearance:auto; position:absolute; inset:0; width:100%; height:100%;
+    min-height:0; min-width:0; border:none; margin:0; padding:0; opacity:0;
+    cursor:crosshair; touch-action:pan-y;
+  }
+  :root .housing-sparks .hs-modes button:focus-visible, .housing-sparks .hs-plot:has(:focus-visible) {
+    outline:2px solid var(--hs-blue); outline-offset:3px; border-radius:7px;
+  }
+  .housing-sparks .hs-dot {
+    position:absolute; transform:translate(-50%,-50%); pointer-events:none;
+    width:7px; height:7px; border-radius:50%; background:var(--hs-ink);
+    box-shadow:0 0 0 2px var(--hs-surface),0 0 8px var(--hs-ink);
+  }
+  .housing-sparks .hs-no-data { display:grid; height:100%; place-items:center; color:var(--hs-muted); }
+  :root .housing-sparks .hs-reading {
+    font-size:12.5px; font-weight:600; line-height:1.4; color:var(--hs-ink);
+  }
+  :root .housing-sparks .hs-detail {
+    margin-top:auto; border-top:1px solid var(--hs-border); padding-top:7px;
+    font-size:13px; line-height:1.4; font-weight:450; color:var(--hs-muted);
+  }
+  @container housing-stats (max-width:900px) {
+    .housing-sparks .hs-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @container housing-stats (max-width:610px) {
+    .housing-sparks .hs-modes { width:100%; }
+    :root .housing-sparks .hs-modes button { padding-inline:4px; min-height:40px; }
+    .housing-sparks .hs-plot { flex-basis:52px; }
+    :root .housing-sparks .hs-heading { align-items:flex-start; min-height:36px; }
+    :root .housing-sparks .hs-label { font-size:13px; }
+    .housing-sparks .hs-reading { min-height:2.8em; }
+  }
+  @container housing-stats (max-width:430px) {
+    :root .housing-sparks .hs-card { padding:12px; }
+    .housing-sparks .hs-grid { gap:9px; }
+    .hs-occupancy .hs-row { display:grid; }
+  }
+  @container housing-stats (max-width:290px) {
+    .housing-sparks .hs-grid { grid-template-columns:minmax(0,1fr); }
+  }
+}
+@media screen and (hover:hover) {
+  :root .housing-sparks .hs-card:hover, :root .housing-sparks .hs-card:focus-within {
+    border-color:color-mix(in srgb,var(--hs-ink) 56%,var(--hs-border));
+    box-shadow:0 0 15px color-mix(in srgb,var(--hs-ink) 8%,transparent);
+  }
+}
+@media screen and (hover:hover) and (prefers-reduced-motion:no-preference) {
+  :root .housing-sparks .hs-card { transition:transform .2s,border-color .2s,box-shadow .2s; }
+  :root .housing-sparks .hs-card:hover { transform:translateY(-2px); }
+}

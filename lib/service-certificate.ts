@@ -43,7 +43,7 @@ export type CertificateProperty = { id: string; name: string; address: string; a
 export type CertificatePropertyMatch = { id: string; score: number };
 export type CertificatePropertyResult = {
   best: CertificatePropertyMatch | null;
-  /** Verdadeiro só quando há um imóvel claramente à frente dos outros. */
+  /** Verdadeiro só quando um único cadastro ativo corresponde ao endereço. */
   confident: boolean;
   candidates: CertificatePropertyMatch[];
 };
@@ -193,7 +193,12 @@ export function parseServiceCertificate(input: string | readonly string[]): Cert
 
   const dueDates: string[] = [];
   const dueRe = /\b(?:vencimento|validade|valid[oa]s?\s+ate|garantia\s+ate)\s*:?\s*\(?\s*(\d{2}\/\d{2}\/\d{4})/g;
-  for (let m = dueRe.exec(text); m; m = dueRe.exec(text)) {
+  const licence = /\b(?:licenc[ae]|alvara|registro sanitario|licenciamento)\b/;
+  const serviceText = folded.slice(bodyStart, bodyEnd).map((line, index) => {
+    const prior = folded[bodyStart + index - 1] || '';
+    return licence.test(line) || licence.test(prior) && /^(?:validade|vencimento|valid[oa]s?\s+ate)\b/.test(line) ? ' ' : line;
+  }).join('\n');
+  for (let m = dueRe.exec(serviceText); m; m = dueRe.exec(serviceText)) {
     const iso = brDateToIso(m[1]);
     if (iso && !dueDates.includes(iso)) dueDates.push(iso);
   }
@@ -227,7 +232,11 @@ export function parseServiceCertificate(input: string | readonly string[]): Cert
   if (areaAt >= 0) {
     const parts: string[] = [];
     for (let i = areaAt + 1; i < folded.length && parts.length < 3; i++) {
-      if (SIGNATURE_LINE.test(folded[i]) || /^https?:/.test(folded[i])) break;
+      // The stamp directly below a completed sentence frequently becomes
+      // a line of isolated letters, digits and punctuation in the camera OCR.
+      if (SIGNATURE_LINE.test(folded[i]) || /^https?:/.test(folded[i])
+          || parts.length && /[.!?]$/.test(parts[parts.length-1]) &&
+            (/[,)]{2,}|\b\w\s+\)|^\d+\s+[a-z]+[,)]/i.test(folded[i]) || !/[a-z]{3}/.test(folded[i]))) break;
       parts.push(lines[i]);
     }
     area = parts.join(' ');
@@ -302,14 +311,28 @@ function addressScore(target: AddressTokens, street: Set<string>, option: Addres
     matched++;
   }
   if (!target.words.size) return 0;
-  if (street.size && ![...street].some(word => option.words.has(word))) return 0;
+  if (street.size && ![...street].every(word => option.words.has(word))) return 0;
   const words = [...target.words].filter(word => option.words.has(word)).length / target.words.size;
   return target.markers.size ? 0.6 * words + 0.4 * (matched / target.markers.size) : words;
 }
 
+// The search score deliberately discards short words. Do not use it alone to
+// choose a property: street type, letters and the municipality can distinguish
+// two addresses that otherwise have the very same score.
+function streetKey(address: string): string {
+  return foldText(address.split(',')[0]).trim()
+    .replace(/^(?:av\.?|avenida)\s+/, 'avenida ')
+    .replace(/^(?:r\.?|rua)\s+/, 'rua ')
+    .replace(/\s+(?:n[º°.]|numero|n)\s*\d+[a-z]?\s*$/, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+function stateKey(address: string): string {
+  return foldText(address).match(/(?:\/|-|,|\s)\s*([a-z]{2})\s*(?:$|[, -]*cep\b)/)?.[1] || '';
+}
+
 /**
  * Procura o imóvel do cadastro que corresponde ao endereço do certificado.
- * Só indica confiança quando um único imóvel fica claramente à frente; em caso de empate
+ * Só indica confiança quando há um único candidato com endereço suficiente; em caso de dúvida
  * (por exemplo, apartamentos do mesmo prédio) devolve os candidatos para a pessoa escolher.
  */
 export function matchCertificateProperty(address: string, properties: readonly CertificateProperty[]): CertificatePropertyResult {
@@ -317,11 +340,23 @@ export function matchCertificateProperty(address: string, properties: readonly C
   const street = addressTokens(address.split(',')[0]).words;
   const candidates = properties
     .filter(property => !property.archived_at)
-    .map(property => ({ id: property.id, score: Math.round(addressScore(target, street, addressTokens(`${property.name} ${property.address}`)) * 100) / 100 }))
+    .map(property => ({ id: property.id, score: Math.round(addressScore(target, street, addressTokens(property.address || '')) * 100) / 100 }))
     .filter(candidate => candidate.score >= 0.5)
     .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))
     .slice(0, 5);
   const best = candidates[0] || null;
-  const confident = !!best && best.score >= 0.7 && (candidates.length === 1 || best.score - candidates[1].score >= 0.15);
+  const candidate = best && properties.find(property => property.id === best.id);
+  const matchedAddress = candidate ? addressTokens(candidate.address || '') : null;
+  const explicitMarkersMatch = matchedAddress && [...target.markers].every(([kind, values]) =>
+    values.size === 1 && matchedAddress.markers.get(kind)?.size === 1 && [...values].every(value => matchedAddress.markers.get(kind)?.has(value)));
+  const completeAddress = matchedAddress && (target.markers.size ? explicitMarkersMatch :
+    !matchedAddress.markers.size && target.words.size === matchedAddress.words.size && [...target.words].every(word => matchedAddress.words.has(word)));
+  const exactStreet = !!candidate?.address && !!streetKey(address) && streetKey(address) === streetKey(candidate.address);
+  const sameState = !!candidate?.address && (!stateKey(address) || !stateKey(candidate.address) || stateKey(address) === stateKey(candidate.address));
+  const locationMatches = matchedAddress && [...target.words].every(word => matchedAddress.words.has(word));
+  const completeUnit = matchedAddress && ['apartamento','bloco','casa','quadra','lote'].every(key =>
+    !matchedAddress.markers.has(key) || target.markers.has(key));
+  const confident = !!best && best.score >= 0.7 && candidates.length === 1 && !!completeAddress
+    && exactStreet && sameState && !!locationMatches && !!completeUnit;
   return { best, confident, candidates };
 }
